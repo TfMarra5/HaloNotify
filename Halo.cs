@@ -88,6 +88,57 @@ class Halo : Window
     }
 
 
+    const string Project = "https://github.com/TfMarra5/HaloNotify";
+    const string ManifestUrl = "https://raw.githubusercontent.com/TfMarra5/HaloNotify/main/AppxManifest.xml";
+    readonly Button updates = new Button { Content = "Check for updates", Height = 32, Margin = new Thickness(0,8,0,0) };
+    readonly TextBlock updateInfo = new TextBlock { Foreground = Brushes.Turquoise, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,6,0,0) };
+
+    static Version ReadVersion(Stream input)
+    {
+        var config = new System.Xml.XmlReaderSettings {
+            DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 65536
+        };
+        using var reader = System.Xml.XmlReader.Create(input,config);
+        if (!reader.ReadToFollowing("Identity","http://schemas.microsoft.com/appx/manifest/foundation/windows10") ||
+            reader.GetAttribute("Name") != "TfMarra5.HaloNotify" ||
+            !Version.TryParse(reader.GetAttribute("Version"),out var version) || version.Revision < 0)
+            throw new InvalidDataException();
+        return version;
+    }
+
+    static Version InstalledVersion()
+    {
+        using var file = File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"AppxManifest.xml"));
+        return ReadVersion(file);
+    }
+
+    async Task CheckUpdates()
+    {
+        if (!updates.IsEnabled) return;
+        updates.IsEnabled = false;
+        updateInfo.Text = "Checking GitHub...";
+        try {
+            var local = InstalledVersion();
+            using var client = new System.Net.Http.HttpClient {
+                Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 65536
+            };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("HaloNotify/" + local);
+            using var data = new MemoryStream(await client.GetByteArrayAsync(ManifestUrl));
+            var remote = ReadVersion(data);
+            if (remote <= local) {
+                updateInfo.Text = $"v{local.ToString(3)} - No newer version found.";
+                return;
+            }
+            updateInfo.Text = $"v{remote.ToString(3)} available. Installed: v{local.ToString(3)}";
+            if (MessageBox.Show(this,"An update is available. Open the GitHub project for installation instructions?",
+                "HaloNotify " + remote.ToString(3),MessageBoxButton.YesNo,MessageBoxImage.Information) == MessageBoxResult.Yes)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Project + "#updates") { UseShellExecute = true });
+        } catch (Exception) {
+            updateInfo.Text = "Update check failed. Check your connection and try again.";
+        } finally { updates.IsEnabled = true; }
+    }
+
+
     static void StyleAction(Button button,bool primary=false)
     {
         button.Background = Ink(primary ? "#58E3D0" : "#292E44");
@@ -126,6 +177,9 @@ class Halo : Window
         var halo = new Halo(args.Contains("--test"));
         if (args.Contains("--test"))
         {
+            InstalledVersion();
+            using var fixture = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<Identity xmlns='http://schemas.microsoft.com/appx/manifest/foundation/windows10' Name='TfMarra5.HaloNotify' Version='0.10.0.0'/>"));
+            if (ReadVersion(fixture) <= new Version(0,9,0,0)) return 5;
             foreach (var box in halo.Options()) box.SelectedIndex = 0;
             halo.Preview();
             halo.position.SelectedIndex = halo.theme.SelectedIndex = halo.size.SelectedIndex = 1;
@@ -168,6 +222,7 @@ class Halo : Window
         }
         menu.Add(new Forms.ToolStripSeparator());
 
+        menu.Add("Check for updates",null,async (_,__) => { Open(); await halo.CheckUpdates(); });
         tray.ContextMenuStrip.Items.Add("Exit",null,(_,__) => app.Shutdown());
         halo.Closing += (_,e) => { e.Cancel = true; halo.Hide(); };
         Open();
@@ -265,6 +320,12 @@ class Halo : Window
             catch (Exception) { status.Text = "Open Settings > System > Notifications."; }
         };
         panel.Children.Add(banners);
+        StyleAction(updates);
+        updates.Click += async (_,__) => await CheckUpdates();
+        panel.Children.Add(updates);
+        try { updateInfo.Text = "HaloNotify v" + InstalledVersion().ToString(3); }
+        catch (Exception) { updateInfo.Text = "Local version unavailable."; }
+        panel.Children.Add(updateInfo);
         panel.Children.Add(status);
     }
 

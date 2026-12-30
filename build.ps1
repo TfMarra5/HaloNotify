@@ -6,7 +6,7 @@ $meta = Get-ChildItem "$kits\UnionMetadata\10.*\Windows.winmd" | Sort-Object Ful
 if (!$meta) { throw 'Install Windows 11 SDK' }
 $sdk = (dotnet --list-sdks | Select-Object -Last 1) -split ' \['
 $csc = Join-Path ($sdk[1].TrimEnd(']')) "$($sdk[0])\Roslyn\bincore\csc.dll"
-$refs = 'mscorlib','System','System.Core','System.Xaml','System.Drawing','System.Windows.Forms','System.Runtime','System.Runtime.WindowsRuntime','System.Runtime.InteropServices.WindowsRuntime','System.ObjectModel','System.Collections','WPF\PresentationFramework','WPF\PresentationCore','WPF\WindowsBase' | ForEach-Object { "/r:$fx\$_.dll" }
+$refs = 'mscorlib','System','System.Core','System.Xml','System.Net.Http','System.Xaml','System.Drawing','System.Windows.Forms','System.Runtime','System.Runtime.WindowsRuntime','System.Runtime.InteropServices.WindowsRuntime','System.ObjectModel','System.Collections','WPF\PresentationFramework','WPF\PresentationCore','WPF\WindowsBase' | ForEach-Object { "/r:$fx\$_.dll" }
 New-Item -ItemType Directory -Force bin | Out-Null
 
 
