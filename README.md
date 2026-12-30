@@ -36,7 +36,7 @@ Select **Preview notification**. Closing Settings hides the app in the system tr
 
 Notification access exposes potentially private messages. The app reads Notification Center locally every second, ignores the initial history and displays the newest new generic toast with its app logo when available. It saves only style preferences. No telemetry or network requests. Disconnect before screen sharing, as the overlay can show messages even during Do Not Disturb.
 
-Windows banners remain active. To avoid duplicates, disable banners for individual apps in Windows Settings while keeping Notification Center delivery enabled. Restore those settings if you stop using HaloNotify. Native action buttons remain in Notification Center. Brief or simultaneous alerts can be missed. The translucent surface has no background blur.
+Windows banners remain active. To avoid duplicates, disable banners for individual apps in Windows Settings while keeping Notification Center delivery enabled. Restore those settings if you stop using HaloNotify. Native action buttons remain in Notification Center. Brief or simultaneous alerts can be missed. Choose **Surface > Frosted glass** to request background blur. This experimental effect uses an undocumented Windows compositor API. Appearance varies by Windows build. The default Translucent option works without it.
 
 ## Smoke test
 

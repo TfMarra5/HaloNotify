@@ -24,6 +24,59 @@ class Halo : Window
     readonly ComboBox size = Select("Compact", "Wide");
     readonly ComboBox duration = Select("3 seconds", "5 seconds", "8 seconds");
     readonly TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,12,0,0) };
+    readonly ComboBox surface = Select("Translucent", "Frosted glass");
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Accent { public int State, Flags, Tint, Animation; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct Attribute { public int Id; public IntPtr Data; public int Size; }
+    [DllImport("user32.dll")]
+    static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref Attribute data);
+    [DllImport("gdi32.dll")]
+    static extern IntPtr CreateRoundRectRgn(int x,int y,int right,int bottom,int w,int h);
+    [DllImport("user32.dll")]
+    static extern int SetWindowRgn(IntPtr hwnd,IntPtr region,bool repaint);
+    [DllImport("gdi32.dll")]
+    static extern bool DeleteObject(IntPtr handle);
+
+    // Optional compositor effect. Keep the translucent card on unsupported builds.
+    static bool Frost(Window window)
+    {
+        if (SystemParameters.HighContrast) return false;
+        var hwnd = new WindowInteropHelper(window).Handle;
+        double dpi = VisualTreeHelper.GetDpi(window).DpiScaleX;
+        int diameter = (int)(52*dpi);
+        var region = CreateRoundRectRgn(0,0,(int)(window.Width*dpi)+1,(int)(window.Height*dpi)+1,diameter,diameter);
+        if (region == IntPtr.Zero) return false;
+        if (SetWindowRgn(hwnd,region,true)==0) { DeleteObject(region); return false; }
+        var attr = new Attribute { Id=19, Size=Marshal.SizeOf<Accent>() };
+        attr.Data = Marshal.AllocHGlobal(attr.Size);
+        try {
+            Marshal.StructureToPtr(new Accent { State=3 },attr.Data,false);
+            return SetWindowCompositionAttribute(hwnd,ref attr);
+        } catch (EntryPointNotFoundException) { return false; }
+        finally { Marshal.FreeHGlobal(attr.Data); }
+    }
+
+    static void StyleAction(Button button,bool primary=false)
+    {
+        button.Background = Ink(primary ? "#58E3D0" : "#292E44");
+        button.Foreground = Ink(primary ? "#101725" : "#EDF2FF");
+        button.FontWeight = FontWeights.SemiBold;
+        button.Cursor = System.Windows.Input.Cursors.Hand;
+        button.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
+        <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>
+          <Border Name='Frame' Background='{TemplateBinding Background}' CornerRadius='10'>
+            <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Frame' Property='Opacity' Value='0.82'/></Trigger>
+            <Trigger Property='IsPressed' Value='True'><Setter TargetName='Frame' Property='Opacity' Value='0.65'/></Trigger>
+            <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Frame' Property='Opacity' Value='0.5'/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>");
+    }
+
     readonly Button listen = new Button { Content = "Connect notifications", Height = 36 };
     readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
     readonly string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HaloNotify","preferences.txt");
@@ -46,7 +99,7 @@ class Halo : Window
             foreach (var box in halo.Options()) box.SelectedIndex = 0;
             halo.Preview();
             halo.position.SelectedIndex = halo.theme.SelectedIndex = halo.size.SelectedIndex = 1;
-            halo.motion.SelectedIndex = 2;
+            halo.motion.SelectedIndex = 2; halo.surface.SelectedIndex = 1;
             halo.Preview();
             return halo.popup?.IsVisible == true ? 0 : 2;
         }
@@ -61,7 +114,7 @@ class Halo : Window
         return app.Run();
     }
 
-    ComboBox[] Options() => new[] { position, theme, motion, size, duration };
+    ComboBox[] Options() => new[] { position, theme, motion, size, duration, surface };
     Halo(bool test)
     {
         Title = "HaloNotify";
@@ -76,7 +129,9 @@ class Halo : Window
         Content = panel;
         panel.Children.Add(new TextBlock { Text = "\u25EF   HaloNotify", FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Turquoise });
         panel.Children.Add(new TextBlock { Text = "NOTIFICATION STYLE", Margin = new Thickness(0,22,0,10), FontSize = 11 });
-        var labels = new[] { "Position", "Theme", "Animation", "Width", "Duration" };
+        var group = new StackPanel();
+        panel.Children.Add(new Border { Background = Ink("#202438"), CornerRadius = new CornerRadius(14), Padding = new Thickness(16,10,16,10), Child = group });
+        var labels = new[] { "Position", "Theme", "Animation", "Width", "Duration", "Surface" };
         var boxes = Options();
         try {
             var values = File.ReadAllLines(settings);
@@ -89,7 +144,7 @@ class Halo : Window
             DockPanel.SetDock(boxes[i],Dock.Right);
             row.Children.Add(boxes[i]);
             row.Children.Add(new TextBlock { Text = labels[i], VerticalAlignment = VerticalAlignment.Center });
-            panel.Children.Add(row);
+            group.Children.Add(row);
             if (test) continue;
             boxes[i].SelectionChanged += (_,__) => {
                 try {
@@ -127,6 +182,11 @@ class Halo : Window
                 status.Text = "Startup: " + task.State;
             } catch (Exception) { status.Text = "Startup requires package registration."; }
         };
+        StyleAction(preview,true);
+        StyleAction(listen);
+        StyleAction(boot);
+        status.Foreground = Ink("#B6BFD7");
+        status.FontSize = 13;
         panel.Children.Add(boot);
         status.Text = "Preview works offline. Connect only if you want HaloNotify to read notification content.";
         panel.Children.Add(status);
@@ -229,6 +289,8 @@ class Halo : Window
         window.Closed += (_,__) => { timeout.Stop(); if (popup==window) popup=null; };
         window.MouseLeftButtonUp += (_,__) => window.Close();
         window.Show();
+        if (surface.SelectedIndex == 1 && Frost(window))
+            card.Background = Ink(dark ? "#C0151722" : "#D0FAFAFF");
         if (style!=2) Animate(true);
         timeout.Start();
     }
