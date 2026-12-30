@@ -1,0 +1,235 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using Windows.UI.Notifications;
+using Windows.UI.Notifications.Management;
+using Windows.ApplicationModel;
+using Forms = System.Windows.Forms;
+
+class Halo : Window
+{
+    readonly ComboBox position = Select("Top center", "Top right");
+    readonly ComboBox theme = Select("Midnight", "Pearl");
+    readonly ComboBox motion = Select("Expand", "Fade", "None");
+    readonly ComboBox size = Select("Compact", "Wide");
+    readonly ComboBox duration = Select("3 seconds", "5 seconds", "8 seconds");
+    readonly TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,12,0,0) };
+    readonly Button listen = new Button { Content = "Connect notifications", Height = 36 };
+    readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+    readonly string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HaloNotify","preferences.txt");
+    HashSet<uint>? known;
+    Window? popup;
+    bool busy;
+    int session;
+    static ComboBox Select(params string[] values) => new ComboBox { ItemsSource = values, SelectedIndex = 0, Height = 30, Width = 160, VerticalContentAlignment = VerticalAlignment.Center };
+    static SolidColorBrush Ink(string hex) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        using var mutex = new System.Threading.Mutex(true,"Local\\HaloNotify.Main",out bool first);
+        if (!first) return 1;
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        var halo = new Halo(args.Contains("--test"));
+        if (args.Contains("--test"))
+        {
+            foreach (var box in halo.Options()) box.SelectedIndex = 0;
+            halo.Preview();
+            halo.position.SelectedIndex = halo.theme.SelectedIndex = halo.size.SelectedIndex = 1;
+            halo.motion.SelectedIndex = 2;
+            halo.Preview();
+            return halo.popup?.IsVisible == true ? 0 : 2;
+        }
+        using var tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "HaloNotify", Visible = true, ContextMenuStrip = new Forms.ContextMenuStrip() };
+        void Open() { halo.Show(); halo.WindowState = WindowState.Normal; halo.Activate(); }
+        tray.DoubleClick += (_,__) => Open();
+        tray.ContextMenuStrip.Items.Add("Settings",null,(_,__) => Open());
+        tray.ContextMenuStrip.Items.Add("Preview",null,(_,__) => halo.Preview());
+        tray.ContextMenuStrip.Items.Add("Exit",null,(_,__) => app.Shutdown());
+        halo.Closing += (_,e) => { e.Cancel = true; halo.Hide(); };
+        Open();
+        return app.Run();
+    }
+
+    ComboBox[] Options() => new[] { position, theme, motion, size, duration };
+    Halo(bool test)
+    {
+        Title = "HaloNotify";
+        Width = 430;
+        SizeToContent = SizeToContent.Height;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Background = Ink("#161827");
+        Foreground = Brushes.White;
+        FontFamily = new FontFamily("Segoe UI");
+        FontSize = 14;
+        var panel = new StackPanel { Margin = new Thickness(28) };
+        Content = panel;
+        panel.Children.Add(new TextBlock { Text = "?   HaloNotify", FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Turquoise });
+        panel.Children.Add(new TextBlock { Text = "NOTIFICATION STYLE", Margin = new Thickness(0,22,0,10), FontSize = 11 });
+        var labels = new[] { "Position", "Theme", "Animation", "Width", "Duration" };
+        var boxes = Options();
+        try {
+            var values = File.ReadAllLines(settings);
+            for (int i=0; i<Math.Min(values.Length,boxes.Length); i++)
+                if (int.TryParse(values[i],out int n) && n>=0 && n<boxes[i].Items.Count) boxes[i].SelectedIndex=n;
+        } catch (IOException) { }
+        for (int i=0;i<boxes.Length;i++)
+        {
+            var row = new DockPanel { Margin = new Thickness(0,4,0,4) };
+            DockPanel.SetDock(boxes[i],Dock.Right);
+            row.Children.Add(boxes[i]);
+            row.Children.Add(new TextBlock { Text = labels[i], VerticalAlignment = VerticalAlignment.Center });
+            panel.Children.Add(row);
+            if (test) continue;
+            boxes[i].SelectionChanged += (_,__) => {
+                try {
+                    Directory.CreateDirectory(Path.GetDirectoryName(settings));
+                    File.WriteAllLines(settings,Options().Select(b => b.SelectedIndex.ToString()));
+                } catch (Exception) { status.Text = "Could not save preferences."; }
+            };
+        }
+        var preview = new Button { Content = "Preview notification", Background = Brushes.Turquoise, Height = 40, Margin = new Thickness(0,18,0,10) };
+        preview.Click += (_,__) => Preview();
+        panel.Children.Add(preview);
+        panel.Children.Add(listen);
+        listen.Click += async (_,__) => {
+            if (timer.IsEnabled) { Stop("Disconnected"); return; }
+            listen.IsEnabled = false;
+            try {
+                var access = await UserNotificationListener.Current.RequestAccessAsync();
+                if (access == UserNotificationListenerAccessStatus.Allowed) {
+                    known = null;
+                    timer.Start();
+                    listen.Content = "Disconnect";
+                    status.Text = "Listening locally. Native banners remain enabled.";
+                    await Poll();
+                } else status.Text = "Allow notification access in Windows privacy settings.";
+            } catch (Exception) { Stop("Register the package and launch from Start to connect."); }
+            finally { listen.IsEnabled = true; }
+        };
+        timer.Tick += async (_,__) => await Poll();
+        var boot = new Button { Content = "Toggle start at sign-in", Height = 32, Margin = new Thickness(0,10,0,0) };
+        boot.Click += async (_,__) => {
+            try {
+                var task = await StartupTask.GetAsync("HaloStartup");
+                if (task.State == StartupTaskState.Enabled) task.Disable();
+                else await task.RequestEnableAsync();
+                status.Text = "Startup: " + task.State;
+            } catch (Exception) { status.Text = "Startup requires package registration."; }
+        };
+        panel.Children.Add(boot);
+        status.Text = "Preview works offline. Connect only if you want HaloNotify to read notification content.";
+        panel.Children.Add(status);
+    }
+
+    void Stop(string message)
+    {
+        session++;
+        timer.Stop();
+        popup?.Close();
+        popup = null;
+        known = null;
+        listen.Content = "Connect notifications";
+        status.Text = message;
+    }
+
+    async Task Poll()
+    {
+        if (busy) return;
+        busy = true;
+        int token = session;
+        try {
+            var listener = UserNotificationListener.Current;
+            if (listener.GetAccessStatus()!=UserNotificationListenerAccessStatus.Allowed) { Stop("Access revoked."); return; }
+            var items = await listener.GetNotificationsAsync(NotificationKinds.Toast);
+            if (token != session) return;
+            var latest = known == null ? null : items.Where(x => !known.Contains(x.Id)).OrderByDescending(x => x.CreationTime).FirstOrDefault();
+            known = new HashSet<uint>(items.Select(x => x.Id));
+            if (latest == null) return;
+            var binding = latest.Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric);
+            if (binding == null) return;
+            var lines = binding.GetTextElements().Select(x => x.Text).ToArray();
+            BitmapImage? icon = null;
+            try {
+                using var stream = await latest.AppInfo.DisplayInfo.GetLogo(new Windows.Foundation.Size(48,48)).OpenReadAsync();
+                using var input = stream.AsStreamForRead();
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.StreamSource = input;
+                bitmap.EndInit();
+                icon = bitmap;
+            } catch (Exception) { /* Apps without logos use the ring. */ }
+            if (session == token) ShowCard(latest.AppInfo.DisplayInfo.DisplayName,lines.FirstOrDefault() ?? "",string.Join(" ",lines.Skip(1)),icon);
+        } catch (Exception) { Stop("Could not read notifications. Check access and reconnect."); }
+        finally { busy = false; }
+    }
+
+    void Preview() => ShowCard("HaloNotify","Your workspace is ready","Click this banner to dismiss it.",null);
+
+    void ShowCard(string source,string title,string body,ImageSource? icon)
+    {
+        popup?.Close();
+        var area = SystemParameters.WorkArea;
+        bool dark = theme.SelectedIndex == 0;
+        var width = Math.Min(size.SelectedIndex == 0 ? 356 : 460,area.Width-32);
+        var scale = new ScaleTransform();
+        var card = new Border {
+            Background = Ink(dark ? "#F0151722" : "#F0FAFAFF"), CornerRadius = new CornerRadius(26),
+            BorderBrush = Ink(dark ? "#485064" : "#CAD0DE"), BorderThickness = new Thickness(1),
+            Padding = new Thickness(18,12,18,12), RenderTransform = scale, RenderTransformOrigin = new Point(.5,0)
+        };
+        var window = new Window {
+            Width = width, Height = 108, WindowStyle = WindowStyle.None, AllowsTransparency = true,
+            Background = Brushes.Transparent, ShowActivated = false, Topmost = true, ShowInTaskbar = false,
+            ResizeMode = ResizeMode.NoResize, Content = card, Top = area.Top+14,
+            Left = position.SelectedIndex == 0 ? area.Left+(area.Width-width)/2 : area.Right-width-16
+        };
+        popup = window;
+        var layout = new DockPanel();
+        card.Child = layout;
+        if (icon != null) layout.Children.Add(new Image { Width = 36, Height = 36, Source = icon });
+        else layout.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(5), BorderBrush = Ink(dark ? "#58E3D0" : "#007F79") });
+        var copy = new StackPanel { Margin = new Thickness(14,0,0,0), VerticalAlignment = VerticalAlignment.Center };
+        layout.Children.Add(copy);
+        void Line(string value,int font,bool bold,string color) => copy.Children.Add(new TextBlock {
+            Text = value.Replace('\n',' ').Replace('\r',' '), FontSize = font, Foreground = Ink(color),
+            FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0,1,0,1)
+        });
+        Line(source,12,true,dark ? "#58E3D0" : "#007F79");
+        Line(title,16,true,dark ? "#FFFFFF" : "#141727");
+        if (body.Length>0) Line(body,13,false,dark ? "#CED1E0" : "#42485A");
+        var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(new[]{3,5,8}[duration.SelectedIndex]) };
+        int style = SystemParameters.ClientAreaAnimation ? motion.SelectedIndex : 2;
+        void Animate(bool enter)
+        {
+            double from = enter ? 0 : 1;
+            double to = 1-from;
+            var fade = new DoubleAnimation(from,to,TimeSpan.FromMilliseconds(enter ? 240 : 160));
+            if (!enter) fade.Completed += (_,__) => { if (window.IsVisible) window.Close(); };
+            card.BeginAnimation(OpacityProperty,fade);
+            if (style == 0) {
+                var grow = new DoubleAnimation(.72+.28*from,.72+.28*to,fade.Duration) { EasingFunction = new CubicEase() };
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty,grow);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty,grow);
+            }
+        }
+        timeout.Tick += (_,__) => { timeout.Stop(); if (style==2) window.Close(); else Animate(false); };
+        window.Closed += (_,__) => { timeout.Stop(); if (popup==window) popup=null; };
+        window.MouseLeftButtonUp += (_,__) => window.Close();
+        window.Show();
+        if (style!=2) Animate(true);
+        timeout.Start();
+    }
+}

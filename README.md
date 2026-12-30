@@ -1,0 +1,35 @@
+# HaloNotify
+
+Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT licensed, experimental v0.1.
+
+Choose a centered capsule or a top-right card on the primary display. Combine Midnight or Pearl with two widths, three durations and expand, fade or no motion. Click a banner to dismiss it. The tray menu provides Settings, Preview and Exit.
+
+## Run a preview
+
+Install the .NET 10 SDK and Windows 11 SDK (tested with 10.0.26100.0). The build uses the Windows .NET Framework 4.8 runtime assemblies and Roslyn directly. No NuGet downloads.
+
+From PowerShell in this directory:
+
+```powershell
+.\build.ps1
+.\bin\HaloNotify.exe
+```
+
+Select **Preview notification**. Closing Settings hides the app in the system tray. Choose **Exit** before rebuilding or registering.
+
+## Connect live notifications (developer setup)
+
+1. Use a Windows 11 development machine with Developer Mode enabled for loose package registration. Keep the build folder in place.
+2. Run `Add-AppxPackage -Register "$PWD\bin\AppxManifest.xml"` in Windows PowerShell.
+3. Launch **HaloNotify** from Start. Select **Connect notifications** and review the Windows consent prompt. Send yourself a test notification after a few seconds. If access was denied, check Windows notification access privacy settings.
+4. Optional startup at sign-in opens settings. Connecting is manual each session. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
+
+## Privacy and limitations
+
+Notification access exposes potentially private messages. The app reads Notification Center locally every second, ignores the initial history and displays the newest new generic toast with its app logo when available. It saves only style preferences. No telemetry or network requests. Disconnect before screen sharing, as the overlay can show messages even during Do Not Disturb.
+
+Windows banners remain active. To avoid duplicates, disable banners for individual apps in Windows Settings while keeping Notification Center delivery enabled. Restore those settings if you stop using HaloNotify. Native action buttons remain in Notification Center. Brief or simultaneous alerts can be missed. The translucent surface has no background blur.
+
+## Smoke test
+
+With HaloNotify closed, run `(Start-Process .\bin\HaloNotify.exe -ArgumentList --test -Wait -PassThru).ExitCode`. Zero means both preview configurations opened. This does not exercise permissions, source app delivery or startup. There is no signed installer yet.

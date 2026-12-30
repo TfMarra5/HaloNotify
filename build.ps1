@@ -1,0 +1,27 @@
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+$fx = "$env:windir\Microsoft.NET\Framework64\v4.0.30319"
+$kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
+$meta = Get-ChildItem "$kits\UnionMetadata\10.*\Windows.winmd" | Sort-Object FullName -Descending | Select-Object -First 1
+if (!$meta) { throw 'Install Windows 11 SDK' }
+$sdk = (dotnet --list-sdks | Select-Object -Last 1) -split ' \['
+$csc = Join-Path ($sdk[1].TrimEnd(']')) "$($sdk[0])\Roslyn\bincore\csc.dll"
+$refs = 'mscorlib','System','System.Core','System.Xaml','System.Drawing','System.Windows.Forms','System.Runtime','System.Runtime.WindowsRuntime','System.Runtime.InteropServices.WindowsRuntime','System.ObjectModel','System.Collections','WPF\PresentationFramework','WPF\PresentationCore','WPF\WindowsBase' | ForEach-Object { "/r:$fx\$_.dll" }
+New-Item -ItemType Directory -Force bin | Out-Null
+dotnet $csc /nullable:enable /nologo /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" Halo.cs
+if ($LASTEXITCODE) { throw 'Compilation failed' }
+Copy-Item AppxManifest.xml bin
+Add-Type -AssemblyName System.Drawing
+foreach ($size in 44,50,150) {
+    $bmp = [Drawing.Bitmap]::new($size,$size)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'
+    $g.Clear([Drawing.Color]::FromArgb(22,24,39))
+    $pen = [Drawing.Pen]::new([Drawing.Color]::Turquoise,($size*.095))
+    $g.DrawEllipse($pen,[single]($size*.2),[single]($size*.2),[single]($size*.6),[single]($size*.6))
+    $bmp.Save("$PWD\bin\Logo$size.png",[Drawing.Imaging.ImageFormat]::Png)
+    $pen.Dispose()
+    $g.Dispose()
+    $bmp.Dispose()
+}
+
