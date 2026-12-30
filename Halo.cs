@@ -16,21 +16,33 @@ using Windows.UI.Notifications.Management;
 using Windows.ApplicationModel;
 using Forms = System.Windows.Forms;
 
-class Halo : Window
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+partial class Halo : Window
 {
     readonly ComboBox position = Select("Top center", "Top right");
-    readonly ComboBox theme = Select("Midnight", "Pearl");
+    readonly ComboBox theme = Select("Dark", "Light");
     readonly ComboBox motion = Select("Expand", "Fade", "None");
     readonly ComboBox size = Select("Compact", "Wide", "Automatic");
     readonly ComboBox duration = Select("3 seconds", "5 seconds", "8 seconds");
     readonly TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,12,0,0) };
     readonly ComboBox surface = Select("Translucent", "Frosted glass");
 
-    readonly ComboBox sound = Select("Soft ping","Muted");
-    readonly System.Media.SoundPlayer ping = new System.Media.SoundPlayer(PingWave());
+    readonly ComboBox sound = Select("Soft ping","Muted","Bubble","Crystal","Low tap","Breeze");
+    readonly System.Media.SoundPlayer ping = new System.Media.SoundPlayer();
     bool silentTest;
 
-    static Stream PingWave()
+    void PlayTone() {
+        if(silentTest || sound.SelectedIndex==1) return;
+        try {
+            ping.Stop();
+            var old = ping.Stream;
+            ping.Stream = PingWave(sound.SelectedIndex);
+            old?.Dispose();
+            ping.Play();
+        } catch (Exception) { status.Text="Sound unavailable."; }
+    }
+
+    static Stream PingWave(int tone)
     {
         const int rate=44100, count=rate*38/100;
         var stream=new MemoryStream();
@@ -43,7 +55,14 @@ class Halo : Window
         for(int i=0;i<count;i++) {
             double t=(double)i/rate, phase=2*Math.PI*880*t;
             double env=(1-Math.Exp(-350*t))*Math.Exp(-15*t)*Math.Min(1,(count-i)/600.0);
-            w.Write((short)(6200*env*(Math.Sin(phase)+0.18*Math.Sin(2.03*phase))));
+            double wave = tone switch {
+                2 => Math.Sin(2*Math.PI*(420*t+34*(1-Math.Exp(-18*t))))*Math.Exp(-7*t),
+                3 => (Math.Sin(phase*1.35)+.32*Math.Sin(phase*3.48)) * Math.Exp(4*t),
+                4 => Math.Sin(phase*.31)*Math.Exp(-19*t),
+                5 => Math.Sin(phase*.67+1.6*Math.Sin(phase*.07))*Math.Min(1,t*42),
+                _ => Math.Sin(phase)+.18*Math.Sin(2.03*phase)
+            };
+            w.Write((short)(6200*env*wave));
         }
         stream.Position=0;
         return stream;
@@ -52,7 +71,7 @@ class Halo : Window
     sealed class TraySkin : Forms.ToolStripProfessionalRenderer
     {
         static readonly System.Drawing.Color Base=System.Drawing.Color.FromArgb(22,24,39);
-        static readonly System.Drawing.Color Mint=System.Drawing.Color.FromArgb(88,227,208);
+        static readonly System.Drawing.Color Mint=System.Drawing.Color.FromArgb(112,210,255);
         public TraySkin() { RoundedEdges=false; }
         protected override void OnRenderToolStripBackground(Forms.ToolStripRenderEventArgs e) => e.Graphics.Clear(Base);
         protected override void OnRenderImageMargin(Forms.ToolStripRenderEventArgs e) { }
@@ -86,38 +105,6 @@ class Halo : Window
         }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    struct Accent { public int State, Flags, Tint, Animation; }
-    [StructLayout(LayoutKind.Sequential)]
-    struct AttributeData { public int Id; public IntPtr Data; public int Size; }
-    [DllImport("user32.dll")]
-    static extern bool SetWindowCompositionAttribute(IntPtr hwnd,ref AttributeData data);
-    [DllImport("gdi32.dll")]
-    static extern IntPtr CreateRoundRectRgn(int x,int y,int right,int bottom,int w,int h);
-    [DllImport("user32.dll")]
-    static extern int SetWindowRgn(IntPtr hwnd,IntPtr region,bool repaint);
-    [DllImport("gdi32.dll")]
-    static extern bool DeleteObject(IntPtr handle);
-
-    static bool Frost(Window window,bool dark)
-    {
-        var hwnd=new WindowInteropHelper(window).Handle;
-        double dpi=VisualTreeHelper.GetDpi(window).DpiScaleX;
-        int d=(int)(52*dpi);
-        var region=CreateRoundRectRgn(0,0,(int)(window.ActualWidth*dpi)+1,(int)(window.ActualHeight*dpi)+1,d,d);
-        if(region==IntPtr.Zero) return false;
-        if(SetWindowRgn(hwnd,region,true)==0) { DeleteObject(region); return false; }
-        var data=new AttributeData {Id=19,Size=Marshal.SizeOf<Accent>()};
-        data.Data=Marshal.AllocHGlobal(data.Size);
-        try {
-            var accent=new Accent {State=4,Flags=2,Tint=dark ? 0x55251810 : 0x55FFF9ED};
-            Marshal.StructureToPtr(accent,data.Data,false);
-            return SetWindowCompositionAttribute(hwnd,ref data);
-        } catch(EntryPointNotFoundException) { return false; }
-        finally { Marshal.FreeHGlobal(data.Data); }
-    }
-
-
     static void StyleChoice(ComboBox box)
     {
         box.Foreground = Brushes.White;
@@ -127,7 +114,7 @@ class Halo : Window
             <ToggleButton Focusable='False' IsChecked='{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}'>
               <ToggleButton.Template>
                 <ControlTemplate TargetType='ToggleButton'>
-                  <Border Background='#303852' CornerRadius='7'><Path Data='M0 0 L4 4 L8 0' Stroke='#64E8D4' StrokeThickness='1.5' HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,12,0'/></Border>
+                  <Border Background='#303852' CornerRadius='7'><Path Data='M0 0 L4 4 L8 0' Stroke='#7CD7FF' StrokeThickness='1.5' HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,12,0'/></Border>
                 </ControlTemplate>
               </ToggleButton.Template>
             </ToggleButton>
@@ -145,7 +132,7 @@ class Halo : Window
         <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ComboBoxItem'>
           <Border Name='Row' Background='Transparent' Padding='9,6' CornerRadius='5'><ContentPresenter/></Border>
           <ControlTemplate.Triggers>
-            <Trigger Property='IsSelected' Value='True'><Setter Property='Foreground' Value='#58E3D0'/></Trigger>
+            <Trigger Property='IsSelected' Value='True'><Setter Property='Foreground' Value='#74CCFF'/></Trigger>
             <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Row' Property='Background' Value='#414D69'/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>")));
@@ -163,7 +150,7 @@ class Halo : Window
     const string Project = "https://github.com/TfMarra5/HaloNotify";
     const string ManifestUrl = "https://raw.githubusercontent.com/TfMarra5/HaloNotify/main/AppxManifest.xml";
     readonly Button updates = new Button { Content = "Check for updates", Height = 32, Margin = new Thickness(0,8,0,0) };
-    readonly TextBlock updateInfo = new TextBlock { Foreground = Brushes.Turquoise, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,6,0,0) };
+    readonly TextBlock updateInfo = new TextBlock { Foreground = Ink("#78D6FF"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,6,0,0) };
 
     static Version ReadVersion(Stream input)
     {
@@ -191,12 +178,7 @@ class Halo : Window
         updateInfo.Text = "Checking GitHub...";
         try {
             var local = InstalledVersion();
-            using var client = new System.Net.Http.HttpClient {
-                Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 65536
-            };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("HaloNotify/" + local);
-            using var data = new MemoryStream(await client.GetByteArrayAsync(ManifestUrl));
-            var remote = ReadVersion(data);
+            var remote = await LatestVersion();
             if (remote <= local) {
                 updateInfo.Text = $"v{local.ToString(3)} - No newer version found.";
                 return;
@@ -205,15 +187,15 @@ class Halo : Window
             if (MessageBox.Show(this,"An update is available. Open the GitHub project for installation instructions?",
                 "HaloNotify " + remote.ToString(3),MessageBoxButton.YesNo,MessageBoxImage.Information) == MessageBoxResult.Yes)
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Project + "#updates") { UseShellExecute = true });
-        } catch (Exception) {
-            updateInfo.Text = "Update check failed. Check your connection and try again.";
+        } catch (Exception ex) {
+            updateInfo.Text = "Update check: " + ex.Message;
         } finally { updates.IsEnabled = true; }
     }
 
 
     static void StyleAction(Button button,bool primary=false)
     {
-        button.Background = Ink(primary ? "#58E3D0" : "#292E44");
+        button.Background = Ink(primary ? "#74CCFF" : "#292E44");
         button.Foreground = Ink(primary ? "#101725" : "#EDF2FF");
         button.FontWeight = FontWeights.SemiBold;
         button.Cursor = System.Windows.Input.Cursors.Hand;
@@ -230,7 +212,7 @@ class Halo : Window
         </ControlTemplate>");
     }
 
-    readonly Button listen = new Button { Content = "Connect notifications", Height = 36 };
+    readonly Button listen = new Button { Content = "Disconnected    |    Connect notifications", Height = 36 };
     readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
     readonly string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HaloNotify","preferences.txt");
     HashSet<uint>? known;
@@ -243,11 +225,15 @@ class Halo : Window
     [STAThread]
     static int Main(string[] args)
     {
-        using var mutex = new System.Threading.Mutex(true,"Local\\HaloNotify.Main",out bool first);
-        if (!first) return 1;
+        bool testing=args.Contains("--test");
+        string key=testing ? "HaloNotify.Smoke" : "HaloNotify.Main";
+        System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.SystemDefault;
+        using var mutex = new System.Threading.Mutex(true,"Local\\"+key,out bool first);
+        using var activate = new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,"Local\\"+key+".Activate");
+        if (!first) { activate.Set(); return 0; }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var halo = new Halo(args.Contains("--test"));
-        if (args.Contains("--test"))
+        if (testing)
         {
             InstalledVersion();
             using var fixture = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<Identity xmlns='http://schemas.microsoft.com/appx/manifest/foundation/windows10' Name='TfMarra5.HaloNotify' Version='0.10.0.0'/>"));
@@ -258,7 +244,17 @@ class Halo : Window
             halo.motion.SelectedIndex = 2; halo.surface.SelectedIndex = 1;
             halo.Preview();
             if (halo.popup?.IsVisible != true) return 2;
-            if (halo.status.Text.StartsWith("Native blur unavailable")) return 3;
+            using var image = new System.Drawing.Bitmap(360,108);
+            using(var g=System.Drawing.Graphics.FromImage(image)) {
+                g.Clear(System.Drawing.Color.Black);
+                g.FillRectangle(System.Drawing.Brushes.White,180,0,180,108);
+            }
+            var blurred=(BitmapSource)BlurTile(image,true).ImageSource;
+            var bytes=new byte[blurred.PixelWidth*blurred.PixelHeight*3];
+            blurred.CopyPixels(bytes,blurred.PixelWidth*3,0);
+            int center=blurred.PixelWidth/2*3;
+            if (!(bytes[0]<bytes[center] && bytes[center]<bytes[center+15])) return 3;
+            foreach(int n in new[]{0,2,3,4,5}) using(var wave=PingWave(n)) if(wave.Length<1000) return 6;
             halo.size.SelectedIndex = 2;
             halo.ShowCard("Test","Long notification",new string('W',160),null);
             return halo.popup.Width > 460 && halo.popup.ActualHeight > 108 ? 0 : 4;
@@ -266,10 +262,12 @@ class Halo : Window
         using var appIcon = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
         using var tray = new Forms.NotifyIcon { Icon = appIcon, Text = "HaloNotify", Visible = true, ContextMenuStrip = new Forms.ContextMenuStrip() };
         void Open() { halo.Show(); halo.WindowState = WindowState.Normal; halo.Activate(); }
+        var registration=System.Threading.ThreadPool.RegisterWaitForSingleObject(activate,(_,__)=>halo.Dispatcher.BeginInvoke((Action)Open),null,-1,false);
+        app.Exit += (_,__) => registration.Unregister(null);
         var skin = new TraySkin();
         tray.ContextMenuStrip.Renderer = skin;
         tray.ContextMenuStrip.Font = new System.Drawing.Font("Segoe UI",10);
-        tray.ContextMenuStrip.Items.Add(new Forms.ToolStripLabel("HALO  /  NOTIFY") { Padding = new Forms.Padding(0,8,0,8) });
+        tray.ContextMenuStrip.Items.Add(new Forms.ToolStripLabel("HaloNotify") { Padding = new Forms.Padding(0,8,0,8) });
         tray.ContextMenuStrip.Items.Add(new Forms.ToolStripSeparator());
         tray.DoubleClick += (_,__) => Open();
         tray.ContextMenuStrip.Items.Add("Settings",null,(_,__) => Open());
@@ -293,7 +291,7 @@ class Halo : Window
             for (int i=0;i<box.Items.Count;i++) {
                 int choice = i;
                 var item = new Forms.ToolStripMenuItem(box.Items[i].ToString());
-                item.Click += (_,__) => { box.SelectedIndex = choice; halo.Preview(); };
+                item.Click += (_,__) => { box.SelectedIndex = choice; if(!halo.IsVisible || (box!=halo.surface && box!=halo.sound)) halo.Preview(); };
                 group.DropDownOpening += (_,__) => item.Checked = box.SelectedIndex == choice;
                 group.DropDownItems.Add(item);
             }
@@ -317,7 +315,7 @@ class Halo : Window
         using var logo = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
         Icon = Imaging.CreateBitmapSourceFromHIcon(logo.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
         MinWidth = 390;
-        Width = 460;
+        Width = 490;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Ink("#161827");
@@ -325,12 +323,23 @@ class Halo : Window
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 14;
         var panel = new StackPanel { Margin = new Thickness(28) };
-        panel.MaxWidth = 480;
+        panel.MaxWidth = 512;
         panel.VerticalAlignment = VerticalAlignment.Center;
-        Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var columns = new Grid {MaxWidth=1160, VerticalAlignment=VerticalAlignment.Center};
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width=GridLength.Auto });
+        columns.Children.Add(panel);
+        var stage = new StackPanel { Width=518, Margin=new Thickness(22,0,36,0), VerticalAlignment=VerticalAlignment.Center, Visibility=Visibility.Collapsed };
+        Grid.SetColumn(stage,1);
+        columns.Children.Add(stage);
+        Content = new ScrollViewer { Content = columns, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        SizeChanged += (_,__) => stage.Visibility = ActualWidth>=1060 ? Visibility.Visible : Visibility.Collapsed;
         MaxHeight = SystemParameters.WorkArea.Height;
-        panel.Children.Add(new TextBlock { Text = "\u25EF   HaloNotify", FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Turquoise });
-        panel.Children.Add(new TextBlock { Text = "NOTIFICATION STYLE", Margin = new Thickness(0,22,0,10), FontSize = 11 });
+        var brand=new StackPanel { Orientation=Orientation.Horizontal };
+        brand.Children.Add(Ring(30));
+        brand.Children.Add(new TextBlock { Text="HaloNotify",FontFamily=new FontFamily("Segoe UI Variable Display"),FontWeight=FontWeights.SemiBold, FontSize=26, Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center });
+        panel.Children.Add(brand);
+        panel.Children.Add(new TextBlock { Text = "NOTIFICATION STYLE", Foreground=Ink("#AABAD8"), Margin = new Thickness(0,20,0,10), FontSize = 11 });
         var group = new StackPanel();
         panel.Children.Add(new Border { Background = Ink("#202438"), CornerRadius = new CornerRadius(14), Padding = new Thickness(16,10,16,10), Child = group });
         var labels = new[] { "Position", "Theme", "Animation", "Width", "Duration", "Surface","Sound" };
@@ -341,11 +350,16 @@ class Halo : Window
             for (int i=0; i<Math.Min(values.Length,boxes.Length); i++)
                 if (int.TryParse(values[i],out int n) && n>=0 && n<boxes[i].Items.Count) boxes[i].SelectedIndex=n;
         } catch (IOException) { }
+        // Earlier versions did not read the desktop. Never carry that consent forward.
+        if(!test && surface.SelectedIndex==1 && !File.Exists(GlassConsent)) surface.SelectedIndex=0;
+        glassAllowed = !test && surface.SelectedIndex==1 && File.Exists(GlassConsent);
+        BuildStage(stage);
         for (int i=0;i<boxes.Length;i++)
         {
             var row = new DockPanel { Margin = new Thickness(0,4,0,4) };
-            DockPanel.SetDock(boxes[i],Dock.Right);
-            row.Children.Add(boxes[i]);
+            FrameworkElement input = boxes[i]==theme ? ThemeSwitch() : boxes[i];
+            DockPanel.SetDock(input,Dock.Right);
+            row.Children.Add(input);
             row.Children.Add(new TextBlock { Text = labels[i], VerticalAlignment = VerticalAlignment.Center });
             group.Children.Add(row);
             if (test) continue;
@@ -356,20 +370,66 @@ class Halo : Window
                 } catch (Exception) { status.Text = "Could not save preferences."; }
             };
         }
-        var preview = new Button { Content = "Preview notification", Background = Brushes.Turquoise, Height = 40, Margin = new Thickness(0,18,0,10) };
+        var preview = new Button { Content = "Preview notification", Background = Ink("#78D6FF"), Height = 40, Margin = new Thickness(0,18,0,10) };
         preview.Click += (_,__) => Preview();
-        if (!test) surface.SelectionChanged += (_,__) => { if (IsVisible) Preview(); };
+        if (!test) {
+            surface.SelectionChanged += (_,__) => {
+                if(surface.SelectedIndex==1) ChooseGlass();
+                else glassAllowed=false;
+                try {
+                    if(glassAllowed) File.WriteAllText(GlassConsent,"v1");
+                    else if(File.Exists(GlassConsent)) File.Delete(GlassConsent);
+                } catch(IOException) { status.Text="Glass preference is temporary."; }
+                if(IsVisible && surface.SelectedIndex==1) Preview();
+            };
+            sound.SelectionChanged += (_,__) => { if(IsVisible) PlayTone(); };
+        }
         panel.Children.Add(preview);
         panel.Children.Add(listen);
+        var remember = new CheckBox { Content="Reconnect when HaloNotify opens", Foreground=Ink("#C1CDE6"),
+            Margin=new Thickness(4,10,0,2), IsChecked=!test && File.Exists(ReconnectPath) };
+        remember.Cursor = System.Windows.Input.Cursors.Hand;
+        remember.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
+        <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='CheckBox'>
+          <StackPanel Orientation='Horizontal' Background='Transparent'>
+            <Border Name='Track' CornerRadius='10' Background='#414B68' Width='32' Height='18'>
+              <Ellipse Name='Dot' HorizontalAlignment='Left' Fill='White' Width='12' Height='12' Margin='3,0'/>
+            </Border>
+            <ContentPresenter VerticalAlignment='Center' Margin='9,0,0,0'/>
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property='IsChecked' Value='True'>
+              <Setter TargetName='Track' Property='Background' Value='#426AE0'/>
+              <Setter TargetName='Dot' Property='HorizontalAlignment' Value='Right'/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>");
+        panel.Children.Add(remember);
+        remember.Click += (_,__) => {
+            if (test) return;
+            try {
+                Directory.CreateDirectory(Path.GetDirectoryName(settings));
+                if (remember.IsChecked==true) File.WriteAllText(ReconnectPath,"on");
+                else File.Delete(ReconnectPath);
+            } catch (Exception) { remember.IsChecked=false; status.Text="Could not save reconnect preference."; }
+        };
+        if(!test) Loaded += (_,__) => {
+            if(remember.IsChecked != true || timer.IsEnabled) return;
+            try {
+                if (UserNotificationListener.Current.GetAccessStatus()==UserNotificationListenerAccessStatus.Allowed)
+                    listen.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            } catch (Exception) { status.Text="Launch from Start to connect."; }
+        };
         listen.Click += async (_,__) => {
-            if (timer.IsEnabled) { Stop("Disconnected"); return; }
+            if (timer.IsEnabled) { Stop("Disconnected"); if(remember.IsChecked==true) { remember.IsChecked=false; try { File.Delete(ReconnectPath); } catch (Exception) { status.Text="Disconnected. Could not clear reconnect preference."; } } return; }
             listen.IsEnabled = false;
             try {
                 var access = await UserNotificationListener.Current.RequestAccessAsync();
                 if (access == UserNotificationListenerAccessStatus.Allowed) {
                     known = null;
                     timer.Start();
-                    listen.Content = "Disconnect";
+                    listen.Content = "Connected    |    Disconnect";
+                    listen.Foreground=Ink("#7DE6CE");
                     status.Text = "Listening locally. Windows controls native banners.";
                     await Poll();
                 } else status.Text = "Allow notification access in Windows privacy settings.";
@@ -377,15 +437,13 @@ class Halo : Window
             finally { listen.IsEnabled = true; }
         };
         timer.Tick += async (_,__) => await Poll();
-        var boot = new Button { Content = "Toggle start at sign-in", Height = 32, Margin = new Thickness(0,10,0,0) };
-        boot.Click += async (_,__) => {
-            try {
-                var task = await StartupTask.GetAsync("HaloStartup");
-                if (task.State == StartupTaskState.Enabled) task.Disable();
-                else await task.RequestEnableAsync();
-                status.Text = "Startup: " + task.State;
-            } catch (Exception) { status.Text = "Startup requires package registration."; }
+        var boot = new Button { Content = "Start at sign-in: Checking...", Height = 34, Margin = new Thickness(0,10,0,0) };
+        boot.Click += async (_,__) => await StartupState(boot,true);
+        if (!test) Activated += async (_,__) => {
+            await StartupState(boot,false);
+            if(timer.IsEnabled && !busy) await Poll();
         };
+        else boot.Content = "Start at sign-in: Off   /   Enable";
         StyleAction(preview,true);
         StyleAction(listen);
         StyleAction(boot);
@@ -417,7 +475,8 @@ class Halo : Window
         popup?.Close();
         popup = null;
         known = null;
-        listen.Content = "Connect notifications";
+        listen.Content = "Disconnected    |    Connect notifications";
+        listen.Foreground=Brushes.White;
         status.Text = message;
     }
 
@@ -473,7 +532,7 @@ class Halo : Window
             BorderBrush = Ink(dark ? "#485064" : "#CAD0DE"), BorderThickness = new Thickness(1),
             Padding = new Thickness(18,12,18,12), RenderTransform = scale, RenderTransformOrigin = new Point(.5,0)
         };
-        bool glass = surface.SelectedIndex == 1 && !SystemParameters.HighContrast;
+        bool glass = surface.SelectedIndex == 1 && glassAllowed && !SystemParameters.HighContrast;
         var window = new Window {
             Width = width, MinHeight = 108, SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.None, AllowsTransparency = true,
             Background = Brushes.Transparent, ShowActivated = false, Topmost = true, ShowInTaskbar = false,
@@ -484,7 +543,7 @@ class Halo : Window
         var layout = new DockPanel();
         card.Child = layout;
         if (icon != null) layout.Children.Add(new Image { Width = 36, Height = 36, Source = icon });
-        else layout.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(5), BorderBrush = Ink(dark ? "#58E3D0" : "#007F79") });
+        else layout.Children.Add(Ring(32));
         var copy = new StackPanel { Margin = new Thickness(14,0,0,0), VerticalAlignment = VerticalAlignment.Center };
         layout.Children.Add(copy);
         void Line(string value,int font,bool bold,string color) => copy.Children.Add(new TextBlock {
@@ -494,7 +553,7 @@ class Halo : Window
             FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(0,1,0,1)
         });
-        Line(source,12,true,dark ? "#58E3D0" : "#007F79");
+        Line(source,12,true,dark ? "#74CCFF" : "#007F79");
         Line(title,16,true,dark ? "#FFFFFF" : "#141727");
         if (body.Length>0) Line(body,13,false,dark ? "#CED1E0" : "#42485A");
         var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(new[]{3,5,8}[duration.SelectedIndex]) };
@@ -514,22 +573,39 @@ class Halo : Window
         }
         timeout.Tick += (_,__) => { timeout.Stop(); if (style==2) window.Close(); else Animate(false); };
         window.Closed += (_,__) => { timeout.Stop(); if (popup==window) popup=null; };
+        window.Cursor=System.Windows.Input.Cursors.Hand;
         window.MouseLeftButtonUp += (_,__) => window.Close();
-        window.Show();
         if (glass) {
-            bool accepted = Frost(window,dark);
-            var tint = new LinearGradientBrush { StartPoint=new Point(0,0), EndPoint=new Point(1,1) };
-            tint.GradientStops.Add(new GradientStop(Ink(dark ? "#94628FAA" : "#B5CDFFFF").Color,0));
-            tint.GradientStops.Add(new GradientStop(Ink(dark ? "#921B2942" : "#B3FFFFFF").Color,.45));
-            tint.GradientStops.Add(new GradientStop(Ink(dark ? "#8C483B72" : "#ADE0D5FF").Color,1));
-            card.Background = tint;
-            card.BorderBrush = Ink("#B3D4FAFF");
-            if (!accepted) status.Text = "Native blur unavailable. Showing tinted glass.";
+            try {
+                card.Background=Backdrop(window,card,dark);
+                card.BorderBrush=Ink("#92C5DDFF");
+            } catch (Exception) { status.Text="Background unavailable. Using Translucent."; }
         }
-        if (!silentTest && sound.SelectedIndex==0) {
-            try { ping.Play(); } catch (Exception) { status.Text = "Sound unavailable."; }
-        }
+        var normal=card.BorderBrush;
+        var closeHint = new TextBlock { Text="\u00D7", FontSize=20, Foreground=Ink(dark?"#E8F1FF":"#315291"),
+            HorizontalAlignment=HorizontalAlignment.Right, VerticalAlignment=VerticalAlignment.Top, Margin=new Thickness(0,-8,-6,0),
+            Visibility=Visibility.Hidden, IsHitTestVisible=false };
+        var layer=new Grid();
+        card.Child=layer;
+        layer.Children.Add(layout);
+        layer.Children.Add(closeHint);
+        window.MouseEnter += (_,__) => {
+            timeout.Stop();
+            closeHint.Visibility=Visibility.Visible;
+            card.BorderBrush=Blue();
+            card.BorderThickness=new Thickness(2);
+            card.Padding=new Thickness(17,11,17,11);
+        };
+        window.MouseLeave += (_,__) => {
+            closeHint.Visibility=Visibility.Hidden;
+            card.BorderBrush=normal;
+            card.BorderThickness=new Thickness(1);
+            card.Padding=new Thickness(18,12,18,12);
+            if(window.IsVisible) timeout.Start();
+        };
+        window.Show();
+        PlayTone();
         if (style!=2) Animate(true);
-        timeout.Start();
+        if(!window.IsMouseOver) timeout.Start();
     }
 }

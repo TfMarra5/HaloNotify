@@ -17,10 +17,12 @@ foreach ($size in 44,50,150) {
     $g = [Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = 'AntiAlias'
     $g.Clear([Drawing.Color]::FromArgb(22,24,39))
-    $pen = [Drawing.Pen]::new([Drawing.Color]::Turquoise,($size*.095))
+    $brush = [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Rectangle]::new(0,0,$size,$size),[Drawing.Color]::FromArgb(112,225,255),[Drawing.Color]::FromArgb(66,99,255),[single]60)
+    $pen = [Drawing.Pen]::new($brush,($size*.10))
     $g.DrawEllipse($pen,[single]($size*.2),[single]($size*.2),[single]($size*.6),[single]($size*.6))
     $bmp.Save("$PWD\bin\Logo$size.png",[Drawing.Imaging.ImageFormat]::Png)
     $pen.Dispose()
+    $brush.Dispose()
     $g.Dispose()
     $bmp.Dispose()
 }
@@ -34,5 +36,5 @@ try {
     $writer.Write([int]22)
     $writer.Write($png)
 } finally { $writer.Dispose() }
-dotnet $csc /nullable:enable /nologo /win32icon:obj\Halo.ico /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" Halo.cs
+dotnet $csc /nullable:enable /nologo /win32icon:obj\Halo.ico /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" Halo.cs Shell.cs
 if ($LASTEXITCODE) { throw "Compilation failed" }

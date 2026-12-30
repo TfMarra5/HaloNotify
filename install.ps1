@@ -13,7 +13,14 @@ if (!$TestNotification) {
     Push-Location $PSScriptRoot
     try {
         & "$PSScriptRoot\build.ps1"
-        Add-AppxPackage -Register "$PSScriptRoot\bin\AppxManifest.xml"
+        $manifest = [xml](Get-Content -Raw -LiteralPath "$PSScriptRoot\bin\AppxManifest.xml")
+        $version = [version]$manifest.Package.Identity.Version
+        $target = Join-Path $env:LOCALAPPDATA "HaloNotify\App\$version"
+        New-Item -ItemType Directory -Force -Path $target | Out-Null
+        foreach ($file in 'AppxManifest.xml','HaloNotify.exe','Logo44.png','Logo50.png','Logo150.png') {
+            Copy-Item -LiteralPath "$PSScriptRoot\bin\$file" -Destination $target -Force
+        }
+        Add-AppxPackage -Register "$target\AppxManifest.xml"
     } finally { Pop-Location }
 }
 $package = Get-AppxPackage -Name $name
@@ -21,7 +28,7 @@ if (!$package) { throw 'Register HaloNotify first with .\install.ps1' }
 $id = "$($package.PackageFamilyName)!Halo"
 if (!$TestNotification) {
     Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$id"
-    Write-Host 'Select Connect notifications, then run .\install.ps1 -TestNotification'
+    Write-Host 'Installed. Next time, open HaloNotify from the Start menu.'
     return
 }
 
