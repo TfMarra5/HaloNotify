@@ -36,5 +36,5 @@ try {
     $writer.Write([int]22)
     $writer.Write($png)
 } finally { $writer.Dispose() }
-dotnet $csc /nullable:enable /nologo /win32icon:obj\Halo.ico /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" Halo.cs Shell.cs
+dotnet $csc /nullable:enable /nologo /win32icon:obj\Halo.ico /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" Halo.cs Shell.cs Preferences.cs Listener.cs Banners.cs Updates.cs
 if ($LASTEXITCODE) { throw "Compilation failed" }

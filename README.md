@@ -1,8 +1,18 @@
 # HaloNotify
 
-Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT licensed, experimental v0.4.
+Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT licensed, experimental v0.5.
 
-Choose a centered capsule or a top-right card on the primary display. Combine Dark or Light with Compact, Wide or Automatic width, three durations and expand, fade or no motion. Hover to pause the timer and reveal the close hint. Click the banner to dismiss it. Right-click the tray ring to connect, disconnect, change any style option or preview a banner. Automatic width measures the text, expands up to 620 device-independent pixels and wraps long messages.
+Choose top center or top right on the primary display, a selected display or the display under the pointer. Combine Dark, Light or Auto (Windows app theme) with Compact, Wide or Automatic width, three durations and expand, fade or no motion. Hover to pause the timer and reveal the close hint. Right-click or select the close hint to dismiss. Left-click a live banner to ask Windows to activate its source app. Some apps cannot be activated this way. It does not navigate to a particular message. Right-click the tray ring to connect, disconnect, change any style option or preview a banner. Automatic width measures the text, expands up to 620 device-independent pixels and wraps long messages.
+
+![Expand animation with a demo message](docs/screenshots/expand.gif)
+
+## Everyday controls
+
+- **Connection** shows the current listener state. A green tray dot indicates a connection. Right-click the tray icon and use **Muted apps** to mute the most recent sender or unmute a stored app.
+- **Private mode** hides message text on HaloNotify banners. It does not change Windows notifications or screen-sharing settings.
+- **Start at sign-in**, **Open in tray** and **Auto-connect** are independent. Enable all three after granting access for a quiet sign-in. Double-click the tray icon or launch again to reopen settings.
+- **Pause for full-screen apps and presentations** uses the Windows shell's busy, full-screen and presentation states. During a pause HaloNotify skips banners instead of replaying them later. Detection depends on the foreground app.
+- **Preview** uses an illustration for glass in the settings window. Changing a style previews it automatically when settings are active. An incoming live banner takes precedence.
 
 ## Screenshots
 
@@ -37,8 +47,8 @@ Select **Preview notification**. Closing Settings hides the app in the system tr
 
 1. Use a Windows 11 development machine with Developer Mode enabled for loose package registration. The .NET 10 SDK and Windows 11 SDK are required for installation.
 2. Double-click **Install.cmd** in the project folder. It calls Windows PowerShell 5.1 for setup. This builds, registers and launches the app for the current user. It does not change Developer Mode or execution policy.
-3. Select **Connect notifications** and review the Windows consent prompt. Wait a few seconds and run `.\install.ps1 -TestNotification`. This submits a silent Windows toast with a timestamp and suppresses its native popup. Check Win+N for the timestamp and look for the matching HaloNotify banner at the top. A submission message alone does not confirm delivery. If access was denied, check Windows notification access privacy settings.
-4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.4.0.0`. Keep that folder in place. **Start at sign-in** controls launch. **Reconnect when HaloNotify opens** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
+3. Select **Connect** and review the Windows consent prompt. Wait a few seconds and run `.\install.ps1 -TestNotification`. This submits a silent Windows toast with a timestamp and suppresses its native popup. Check Win+N for the timestamp and look for the matching HaloNotify banner at the top. A submission message alone does not confirm delivery. If access was denied, check Windows notification access privacy settings.
+4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.5.0.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
 
 ## Updates
 
@@ -48,10 +58,10 @@ To update, exit from the tray, get the latest source with `git pull --ff-only` i
 
 ## Privacy and limitations
 
-Notification access exposes potentially private messages. The app reads Notification Center locally every second, ignores the initial history and displays the newest new generic toast with its app logo when available. It saves style and consent preferences. No telemetry. Manual update checks request the public manifest from GitHub with the app version in the user agent. Notification content stays local. Disconnect before screen sharing, as the overlay can show messages even during Do Not Disturb.
+Notification access exposes potentially private messages. The app reads Notification Center locally every second, ignores the initial history and queues newly observed notifications in time order. Notifications that disappear between checks can be missed. The queue stays in memory and clears on disconnect. The app saves named style and consent preferences, plus muted app names and IDs. Older numbered settings are read on upgrade. No telemetry. Manual update checks request the public manifest from GitHub with the app version in the user agent. Notification content stays local. Disconnect before screen sharing, as the overlay can show messages even during Do Not Disturb.
 
-Windows banners remain active. Use **Manage duplicate banners in Windows** to open notification settings. To avoid duplicates, disable banners for individual apps in Windows Settings while keeping Notification Center delivery enabled. Restore those settings if you stop using HaloNotify. Native action buttons remain in Notification Center. Brief or simultaneous alerts can be missed. Choose **Surface > Frosted glass** to opt into a still blur. With consent, the app reads the rectangle behind each new banner once, blurs the pixels in memory and clips the result to the rounded card. The background stays frozen while the banner is open. No screen data is saved or transmitted. Selecting **Translucent** turns off this feature. High contrast mode also skips it.
+Windows banners remain active. Use **Manage duplicate banners in Windows** to open notification settings. To avoid duplicates, disable banners for individual apps in Windows Settings while keeping Notification Center delivery enabled. Restore those settings if you stop using HaloNotify. Native action buttons remain in Notification Center. Choose **Surface > Frosted glass** to opt into a still blur. With consent, the app reads the rectangle behind each new banner once, blurs the pixels in memory and clips the result to the rounded card. The background stays frozen while the banner is open. No screen data is saved or transmitted. Selecting **Translucent** turns off this feature. High contrast mode also skips it.
 
 ## Smoke test
 
-With HaloNotify closed, run `(Start-Process .\bin\HaloNotify.exe -ArgumentList --test -Wait -PassThru).ExitCode`. Zero means both preview configurations opened and a long message expanded in Automatic mode. Code 3 indicates the synthetic blur check failed, 4 indicates sizing failed, 5 indicates version parsing failed and 6 indicates a tone was too short. This does not exercise permissions, source app delivery or startup. There is no signed installer yet.
+With HaloNotify closed, run `(Start-Process .\bin\HaloNotify.exe -ArgumentList --test -Wait -PassThru).ExitCode`. Zero means both preview configurations opened and a long message expanded in Automatic mode. The test also checks synthetic blur, version comparison, sound generation, legacy and named preferences, three queued banners, private mode and muting. This does not exercise permissions, source app delivery or startup. There is no signed installer yet.

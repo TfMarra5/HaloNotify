@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 using System.Threading.Tasks;
 using Windows.ApplicationModel;
-using System.Net.Http;
+
 using Drawing = System.Drawing;
 
 partial class Halo
@@ -19,30 +19,31 @@ partial class Halo
 
     FrameworkElement ThemeSwitch()
     {
-        var row = new UniformGridPair();
+        var row = new ThemeGrid();
+        var auto = new Button { Content = "Auto" };
         var light = new Button { Content = "\u263C  Light" };
         var dark = new Button { Content = "\u263E  Dark" };
         void Paint() {
-            foreach(var b in new[]{light,dark}) {
-                bool active = (b == dark) == (theme.SelectedIndex == 0);
+            foreach(var b in new[]{light,dark,auto}) {
+                bool active = theme.SelectedIndex == (b == auto ? 2 : b == light ? 1 : 0);
                 b.Background = Ink(active ? "#395A99" : "#222B44");
                 b.Foreground = Ink(active ? "#FFFFFF" : "#B8C6E3");
             }
         }
-        foreach(var b in new[]{light,dark}) {
+        foreach(var b in new[]{light,dark,auto}) {
             StyleAction(b);
-            b.Click += (_,__) => theme.SelectedIndex = b == light ? 1 : 0;
+            b.Click += (_,__) => theme.SelectedIndex = b == auto ? 2 : b == light ? 1 : 0;
             row.Children.Add(b);
         }
         theme.SelectionChanged += (_,__) => Paint();
         Paint();
         return row;
     }
-    class UniformGridPair : System.Windows.Controls.Primitives.UniformGrid {
-        public UniformGridPair() { Columns=2; Width=160; Height=32; }
+    class ThemeGrid : System.Windows.Controls.Primitives.UniformGrid {
+        public ThemeGrid() { Columns=3; Width=198; Height=32; }
     }
 
-    async Task StartupState(Button button, bool change)
+    async Task StartupState(CheckBox button, bool change)
     {
         if (!button.IsEnabled) return;
         button.IsEnabled = false;
@@ -53,41 +54,14 @@ partial class Halo
                 else if (task.State == StartupTaskState.Disabled) await task.RequestEnableAsync();
                 else System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:startupapps") {UseShellExecute=true});
             }
+            button.IsChecked = task.State==StartupTaskState.Enabled || task.State==StartupTaskState.EnabledByPolicy;
             button.Content = task.State switch {
-                StartupTaskState.Enabled => "Start at sign-in: On   /   Disable",
-                StartupTaskState.Disabled => "Start at sign-in: Off   /   Enable",
-                StartupTaskState.EnabledByPolicy => "Start at sign-in: On (managed)",
-                _ => "Start at sign-in: Off   /   Windows settings"
+                StartupTaskState.Enabled => "Start at sign-in",
+                StartupTaskState.Disabled => "Start at sign-in",
+                _ => "Start at sign-in (managed)"
             };
-        } catch (Exception) { button.Content = "Start at sign-in: Unavailable"; }
+        } catch (Exception) { button.IsChecked=false; button.Content = "Startup unavailable"; }
         finally { button.IsEnabled=true; }
-    }
-
-    static async Task<Version> LatestVersion()
-    {
-        using var client = new HttpClient { Timeout=TimeSpan.FromSeconds(7), MaxResponseContentBufferSize=65536 };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("HaloNotify/" + InstalledVersion());
-        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github.raw+json");
-        string failure = "";
-        foreach (var url in new[]{ ManifestUrl, "https://api.github.com/repos/TfMarra5/HaloNotify/contents/AppxManifest.xml?ref=main" }) {
-            try {
-                using var response = await client.GetAsync(url);
-                if (!response.IsSuccessStatusCode) {
-                    failure = "HTTP " + (int)response.StatusCode;
-                    continue;
-                }
-                using var data = await response.Content.ReadAsStreamAsync();
-                return ReadVersion(data);
-            } catch (TaskCanceledException) { failure = "GitHub timed out"; }
-              catch (HttpRequestException e) {
-                var cause = e.GetBaseException();
-                failure = cause is System.Net.WebException web ? web.Status.ToString() : cause.Message;
-              }
-              catch (Exception e) when (e is System.Xml.XmlException || e is InvalidDataException) {
-                failure = "Unexpected manifest format";
-              }
-        }
-        throw new IOException(failure);
     }
 
     // Only the opt-in still-glass mode reads pixels. Never persist or send a frame.
@@ -154,14 +128,21 @@ partial class Halo
         var canvas = new Grid { Height=358, ClipToBounds=true };
         var backdrop = new LinearGradientBrush(Ink("#14244A").Color,Ink("#426DD9").Color,55);
         backdrop.GradientStops.Add(new GradientStop(Ink("#176880").Color,.58));
-        var frame=new Border { Background=backdrop, CornerRadius=new CornerRadius(26), Child=canvas };
-        stage.Children.Add(frame);
-        for(int i=1;i<=5;i++) {
-            double radius=72+i*51;
-            canvas.Children.Add(new Border { Width=radius, Height=radius, CornerRadius=new CornerRadius(radius/2),
-                BorderBrush=Ink("#3868ECFF"), BorderThickness=new Thickness(2), Margin=new Thickness(95,0,0,0) });
+        // Render only the built-in illustration. No desktop access for the inline preview.
+        var art=new DrawingVisual();
+        using(var dc=art.RenderOpen()) {
+            dc.DrawRectangle(backdrop,null,new Rect(0,0,518,358));
+            dc.DrawEllipse(Ink("#9076D3FF"),null,new Point(95,65),55,55);
+            dc.DrawEllipse(Ink("#884A3CAF"),null,new Point(394,124),89,89);
+            for(int i=1;i<=5;i++)
+                dc.DrawEllipse(null,new Pen(Ink("#4868ECFF"),2),new Point(307,179),36+i*25,36+i*25);
         }
-        var card=new Border { Padding=new Thickness(18),CornerRadius=new CornerRadius(24), VerticalAlignment=VerticalAlignment.Top, Margin=new Thickness(16,24,16,0) };
+        var artwork=new RenderTargetBitmap(518,358,96,96,PixelFormats.Pbgra32);
+        artwork.Render(art);
+        artwork.Freeze();
+        var frame=new Border { Background=new ImageBrush(artwork), CornerRadius=new CornerRadius(26), Child=canvas };
+        stage.Children.Add(frame);
+        var card=new Border { Height=108,Padding=new Thickness(18),CornerRadius=new CornerRadius(24), VerticalAlignment=VerticalAlignment.Top, Margin=new Thickness(16,24,16,0) };
         var row=new DockPanel();
         row.Children.Add(Ring(32));
         var copy=new StackPanel { Margin=new Thickness(14,0,0,0) };
@@ -175,16 +156,31 @@ partial class Halo
         var summary=new TextBlock { FontSize=14,Foreground=Ink("#C1CDE6"),Margin=new Thickness(0,16,0,0),TextWrapping=TextWrapping.Wrap };
         stage.Children.Add(summary);
         void Refresh() {
-            bool dark=theme.SelectedIndex==0;
+            bool dark=Dark;
+            title.Text=Private ? "New notification" : "Your workspace is ready";
+            detail.Text=Private ? "Content hidden" : "Click to try a notification.";
             card.HorizontalAlignment=position.SelectedIndex==0?HorizontalAlignment.Center:HorizontalAlignment.Right;
             card.Width=size.SelectedIndex==1 ? 460:356;
             card.Background=Ink(dark?"#F0151722":"#F9FAFAFF");
+            if(surface.SelectedIndex==1 && !SystemParameters.HighContrast) {
+                int w=(int)card.Width;
+                int left=position.SelectedIndex==0 ? (518-w)/2 : 518-w-16;
+                var crop=new CroppedBitmap(artwork,new Int32Rect(left,24,w,108));
+                using var tile=new Drawing.Bitmap(w,108,Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                var bits=tile.LockBits(new Drawing.Rectangle(0,0,w,108),Drawing.Imaging.ImageLockMode.WriteOnly,tile.PixelFormat);
+                try { crop.CopyPixels(Int32Rect.Empty,bits.Scan0,bits.Stride*108,bits.Stride); }
+                finally { tile.UnlockBits(bits); }
+                card.Background=BlurTile(tile,dark);
+                card.BorderBrush=Ink("#90C5DDFF");
+                card.BorderThickness=new Thickness(1);
+            } else card.BorderThickness=new Thickness(0);
             app.Foreground=Ink(dark?"#7CD7FF":"#185C99");
             title.Foreground=Ink(dark?"#FFFFFF":"#141727");
             detail.Foreground=Ink(dark?"#CED1E0":"#42485A");
-            summary.Text=string.Join("   /   ",new[]{position.Text,motion.Text,duration.Text,sound.Text});
+            summary.Text=string.Join("   /   ",new[]{position.SelectedItem.ToString(),motion.SelectedItem.ToString(),duration.SelectedItem.ToString(),sound.SelectedItem.ToString()});
         }
-        foreach(var option in Options()) option.SelectionChanged += (_,__) => Dispatcher.BeginInvoke((Action)Refresh);
+        foreach(var option in Options()) option.SelectionChanged += (_,__) => Refresh();
+        refreshStage=Refresh;
         Refresh();
     }
 }
