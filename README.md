@@ -28,8 +28,8 @@ Select **Preview notification**. Closing Settings hides the app in the system tr
 ## Connect live notifications (developer setup)
 
 1. Use a Windows 11 development machine with Developer Mode enabled for loose package registration. Keep the build folder in place.
-2. Run `Add-AppxPackage -Register "$PWD\bin\AppxManifest.xml"` in Windows PowerShell.
-3. Launch **HaloNotify** from Start. Select **Connect notifications** and review the Windows consent prompt. Send yourself a test notification after a few seconds. If access was denied, check Windows notification access privacy settings.
+2. Run `.\install.ps1` from the repository root in Windows PowerShell 5.1. This builds, registers and launches the app for the current user. It does not change Developer Mode or execution policy.
+3. Select **Connect notifications** and review the Windows consent prompt. Wait a few seconds and run `.\install.ps1 -TestNotification`. This submits a silent Windows toast with a timestamp and suppresses its native popup. Check Win+N for the timestamp and look for the matching HaloNotify banner at the top. A submission message alone does not confirm delivery. If access was denied, check Windows notification access privacy settings.
 4. Optional startup at sign-in opens settings. Connecting is manual each session. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
 
 ## Privacy and limitations
