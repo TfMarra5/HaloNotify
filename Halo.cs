@@ -74,7 +74,7 @@ class Halo : Window
         FontSize = 14;
         var panel = new StackPanel { Margin = new Thickness(28) };
         Content = panel;
-        panel.Children.Add(new TextBlock { Text = "?   HaloNotify", FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Turquoise });
+        panel.Children.Add(new TextBlock { Text = "\u25EF   HaloNotify", FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Turquoise });
         panel.Children.Add(new TextBlock { Text = "NOTIFICATION STYLE", Margin = new Thickness(0,22,0,10), FontSize = 11 });
         var labels = new[] { "Position", "Theme", "Animation", "Width", "Duration" };
         var boxes = Options();
