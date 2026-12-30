@@ -4,6 +4,14 @@ Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT li
 
 Choose a centered capsule or a top-right card on the primary display. Combine Midnight or Pearl with two widths, three durations and expand, fade or no motion. Click a banner to dismiss it. The tray menu provides Settings, Preview and Exit.
 
+## Screenshots
+
+| Settings | Notification previews |
+| :---: | :---: |
+| <img src="docs/screenshots/settings.png" width="330" alt="HaloNotify settings with the top center position and Expand animation selected"> | **Midnight · Compact**<br><br><img src="docs/screenshots/midnight.png" width="356" alt="Dark compact notification with a turquoise ring"><br><br>**Pearl · Wide**<br><br><img src="docs/screenshots/pearl.png" width="460" alt="Light wide notification with a turquoise ring"> |
+
+Both banners use the built-in preview message. Try them without granting notification access.
+
 ## Run a preview
 
 Install the .NET 10 SDK and Windows 11 SDK (tested with 10.0.26100.0). The build uses the Windows .NET Framework 4.8 runtime assemblies and Roslyn directly. No NuGet downloads.
