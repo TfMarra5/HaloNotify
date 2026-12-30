@@ -27,37 +27,25 @@ class Halo : Window
     readonly ComboBox surface = Select("Translucent", "Frosted glass");
 
     [StructLayout(LayoutKind.Sequential)]
-    struct Accent { public int State, Flags, Tint, Animation; }
-    [StructLayout(LayoutKind.Sequential)]
-    struct Attribute { public int Id; public IntPtr Data; public int Size; }
-    [DllImport("user32.dll")]
-    static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref Attribute data);
-    [DllImport("gdi32.dll")]
-    static extern IntPtr CreateRoundRectRgn(int x,int y,int right,int bottom,int w,int h);
-    [DllImport("user32.dll")]
-    static extern int SetWindowRgn(IntPtr hwnd,IntPtr region,bool repaint);
-    [DllImport("gdi32.dll")]
-    static extern bool DeleteObject(IntPtr handle);
+    struct Margins { public int Left, Right, Top, Bottom; }
+    [DllImport("dwmapi.dll")]
+    static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
-    // Optional compositor effect. Keep the translucent card on unsupported builds.
-    static bool Frost(Window window)
+    // Desktop Acrylic requires a non-layered window with a transparent client area.
+    static bool Frost(Window window, bool dark)
     {
-        if (SystemParameters.HighContrast) return false;
         var hwnd = new WindowInteropHelper(window).Handle;
-        double dpi = VisualTreeHelper.GetDpi(window).DpiScaleX;
-        int diameter = (int)(52*dpi);
-        var region = CreateRoundRectRgn(0,0,(int)(window.Width*dpi)+1,(int)(window.Height*dpi)+1,diameter,diameter);
-        if (region == IntPtr.Zero) return false;
-        if (SetWindowRgn(hwnd,region,true)==0) { DeleteObject(region); return false; }
-        var attr = new Attribute { Id=19, Size=Marshal.SizeOf<Accent>() };
-        attr.Data = Marshal.AllocHGlobal(attr.Size);
-        try {
-            Marshal.StructureToPtr(new Accent { State=3 },attr.Data,false);
-            return SetWindowCompositionAttribute(hwnd,ref attr);
-        } catch (EntryPointNotFoundException) { return false; }
-        finally { Marshal.FreeHGlobal(attr.Data); }
+        var source = HwndSource.FromHwnd(hwnd);
+        source.CompositionTarget.BackgroundColor = Colors.Transparent;
+        var frame = new Margins { Left=-1, Right=-1, Top=-1, Bottom=-1 };
+        int mode = dark ? 1 : 0, rounded = 2, transient = 3;
+        DwmSetWindowAttribute(hwnd,20,ref mode,sizeof(int));
+        DwmSetWindowAttribute(hwnd,33,ref rounded,sizeof(int));
+        return DwmExtendFrameIntoClientArea(hwnd,ref frame) == 0 &&
+               DwmSetWindowAttribute(hwnd,38,ref transient,sizeof(int)) == 0;
     }
-
     static void StyleAction(Button button,bool primary=false)
     {
         button.Background = Ink(primary ? "#58E3D0" : "#292E44");
@@ -166,7 +154,7 @@ class Halo : Window
                     known = null;
                     timer.Start();
                     listen.Content = "Disconnect";
-                    status.Text = "Listening locally. Native banners remain enabled.";
+                    status.Text = "Listening locally. Windows controls native banners.";
                     await Poll();
                 } else status.Text = "Allow notification access in Windows privacy settings.";
             } catch (Exception) { Stop("Register the package and launch from Start to connect."); }
@@ -189,6 +177,14 @@ class Halo : Window
         status.FontSize = 13;
         panel.Children.Add(boot);
         status.Text = "Preview works offline. Connect only if you want HaloNotify to read notification content.";
+        var banners = new Button { Content = "Manage duplicate banners in Windows", Height = 32, Margin = new Thickness(0,8,0,0) };
+        StyleAction(banners);
+        banners.Click += (_,__) => {
+            status.Text = "Select the sending app. Turn off banners and keep Notification Center enabled.";
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:notifications") { UseShellExecute = true }); }
+            catch (Exception) { status.Text = "Open Settings > System > Notifications."; }
+        };
+        panel.Children.Add(banners);
         panel.Children.Add(status);
     }
 
@@ -249,8 +245,9 @@ class Halo : Window
             BorderBrush = Ink(dark ? "#485064" : "#CAD0DE"), BorderThickness = new Thickness(1),
             Padding = new Thickness(18,12,18,12), RenderTransform = scale, RenderTransformOrigin = new Point(.5,0)
         };
+        bool glass = surface.SelectedIndex == 1 && !SystemParameters.HighContrast;
         var window = new Window {
-            Width = width, Height = 108, WindowStyle = WindowStyle.None, AllowsTransparency = true,
+            Width = width, Height = 108, WindowStyle = WindowStyle.None, AllowsTransparency = !glass,
             Background = Brushes.Transparent, ShowActivated = false, Topmost = true, ShowInTaskbar = false,
             ResizeMode = ResizeMode.NoResize, Content = card, Top = area.Top+14,
             Left = position.SelectedIndex == 0 ? area.Left+(area.Width-width)/2 : area.Right-width-16
@@ -288,9 +285,19 @@ class Halo : Window
         timeout.Tick += (_,__) => { timeout.Stop(); if (style==2) window.Close(); else Animate(false); };
         window.Closed += (_,__) => { timeout.Stop(); if (popup==window) popup=null; };
         window.MouseLeftButtonUp += (_,__) => window.Close();
+        if (glass) {
+            card.CornerRadius = new CornerRadius(8);
+            window.SourceInitialized += (_,__) => {
+                if (Frost(window,dark))
+                    card.Background = Ink(dark ? "#70151722" : "#80FAFAFF");
+                else {
+                    card.Background = Ink(dark ? "#151722" : "#FAFAFF");
+                    status.Text = "Windows Acrylic unavailable. Using a solid background.";
+                }
+            };
+        }
         window.Show();
-        if (surface.SelectedIndex == 1 && Frost(window))
-            card.Background = Ink(dark ? "#C0151722" : "#D0FAFAFF");
+
         if (style!=2) Animate(true);
         timeout.Start();
     }
