@@ -8,8 +8,8 @@ $sdk = (dotnet --list-sdks | Select-Object -Last 1) -split ' \['
 $csc = Join-Path ($sdk[1].TrimEnd(']')) "$($sdk[0])\Roslyn\bincore\csc.dll"
 $refs = 'mscorlib','System','System.Core','System.Xaml','System.Drawing','System.Windows.Forms','System.Runtime','System.Runtime.WindowsRuntime','System.Runtime.InteropServices.WindowsRuntime','System.ObjectModel','System.Collections','WPF\PresentationFramework','WPF\PresentationCore','WPF\WindowsBase' | ForEach-Object { "/r:$fx\$_.dll" }
 New-Item -ItemType Directory -Force bin | Out-Null
-dotnet $csc /nullable:enable /nologo /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" Halo.cs
-if ($LASTEXITCODE) { throw 'Compilation failed' }
+
+
 Copy-Item AppxManifest.xml bin
 Add-Type -AssemblyName System.Drawing
 foreach ($size in 44,50,150) {
@@ -25,3 +25,14 @@ foreach ($size in 44,50,150) {
     $bmp.Dispose()
 }
 
+New-Item -ItemType Directory -Force obj | Out-Null
+$png = [IO.File]::ReadAllBytes("$PWD\bin\Logo150.png")
+$writer = [IO.BinaryWriter]::new([IO.File]::Create("$PWD\obj\Halo.ico"))
+try {
+    $writer.Write([byte[]](0,0,1,0,1,0,150,150,0,0,1,0,32,0))
+    $writer.Write([int]$png.Length)
+    $writer.Write([int]22)
+    $writer.Write($png)
+} finally { $writer.Dispose() }
+dotnet $csc /nullable:enable /nologo /win32icon:obj\Halo.ico /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" Halo.cs
+if ($LASTEXITCODE) { throw "Compilation failed" }

@@ -21,7 +21,7 @@ class Halo : Window
     readonly ComboBox position = Select("Top center", "Top right");
     readonly ComboBox theme = Select("Midnight", "Pearl");
     readonly ComboBox motion = Select("Expand", "Fade", "None");
-    readonly ComboBox size = Select("Compact", "Wide");
+    readonly ComboBox size = Select("Compact", "Wide", "Automatic");
     readonly ComboBox duration = Select("3 seconds", "5 seconds", "8 seconds");
     readonly TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,12,0,0) };
     readonly ComboBox surface = Select("Translucent", "Frosted glass");
@@ -46,6 +46,48 @@ class Halo : Window
         return DwmExtendFrameIntoClientArea(hwnd,ref frame) == 0 &&
                DwmSetWindowAttribute(hwnd,38,ref transient,sizeof(int)) == 0;
     }
+    static void StyleChoice(ComboBox box)
+    {
+        box.Foreground = Brushes.White;
+        box.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
+        <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ComboBox'>
+          <Grid>
+            <ToggleButton Focusable='False' IsChecked='{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}'>
+              <ToggleButton.Template>
+                <ControlTemplate TargetType='ToggleButton'>
+                  <Border Background='#303852' CornerRadius='7'><Path Data='M0 0 L4 4 L8 0' Stroke='#64E8D4' StrokeThickness='1.5' HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,12,0'/></Border>
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <ContentPresenter Content='{TemplateBinding SelectionBoxItem}' Margin='10,0,26,0' VerticalAlignment='Center' IsHitTestVisible='False'/>
+            <Popup Name='PART_Popup' Placement='Bottom' IsOpen='{TemplateBinding IsDropDownOpen}' AllowsTransparency='True'>
+              <Border Background='#282F46' Width='160' CornerRadius='8' Padding='4' BorderBrush='#44516E' BorderThickness='1'>
+                <ItemsPresenter/>
+              </Border>
+            </Popup>
+          </Grid>
+        </ControlTemplate>");
+        var style = new Style(typeof(ComboBoxItem));
+        style.Setters.Add(new Setter(ForegroundProperty,Brushes.White));
+        style.Setters.Add(new Setter(TemplateProperty,System.Windows.Markup.XamlReader.Parse(@"
+        <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ComboBoxItem'>
+          <Border Name='Row' Background='Transparent' Padding='9,6' CornerRadius='5'><ContentPresenter/></Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property='IsSelected' Value='True'><Setter Property='Foreground' Value='#58E3D0'/></Trigger>
+            <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Row' Property='Background' Value='#414D69'/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>")));
+        box.ItemContainerStyle = style;
+    }
+
+    static double MeasureLine(string value, int font, bool bold)
+    {
+        var line = new TextBlock { Text=value, FontSize=font, FontWeight=bold ? FontWeights.SemiBold : FontWeights.Normal };
+        line.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+        return line.DesiredSize.Width;
+    }
+
+
     static void StyleAction(Button button,bool primary=false)
     {
         button.Background = Ink(primary ? "#58E3D0" : "#292E44");
@@ -89,13 +131,43 @@ class Halo : Window
             halo.position.SelectedIndex = halo.theme.SelectedIndex = halo.size.SelectedIndex = 1;
             halo.motion.SelectedIndex = 2; halo.surface.SelectedIndex = 1;
             halo.Preview();
-            return halo.popup?.IsVisible == true ? 0 : 2;
+            if (halo.popup?.IsVisible != true) return 2;
+            if (halo.status.Text.StartsWith("Windows Acrylic unavailable")) return 3;
+            halo.size.SelectedIndex = 2;
+            halo.ShowCard("Test","Long notification",new string('W',160),null);
+            return halo.popup.Width > 460 && halo.popup.ActualHeight > 108 ? 0 : 4;
         }
-        using var tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "HaloNotify", Visible = true, ContextMenuStrip = new Forms.ContextMenuStrip() };
+        using var appIcon = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
+        using var tray = new Forms.NotifyIcon { Icon = appIcon, Text = "HaloNotify", Visible = true, ContextMenuStrip = new Forms.ContextMenuStrip() };
         void Open() { halo.Show(); halo.WindowState = WindowState.Normal; halo.Activate(); }
         tray.DoubleClick += (_,__) => Open();
         tray.ContextMenuStrip.Items.Add("Settings",null,(_,__) => Open());
         tray.ContextMenuStrip.Items.Add("Preview",null,(_,__) => halo.Preview());
+        var menu = tray.ContextMenuStrip.Items;
+        var connect = menu.Add("Connect",null,(_,__) => {
+            if (!halo.timer.IsEnabled) Open();
+            if (halo.listen.IsEnabled) halo.listen.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        });
+        tray.ContextMenuStrip.Opening += (_,__) => {
+            connect.Text = halo.timer.IsEnabled ? "Disconnect" : "Connect notifications";
+            connect.Enabled = halo.listen.IsEnabled;
+        };
+        menu.Add(new Forms.ToolStripSeparator());
+        var names = new[] { "Position","Theme","Animation","Width","Duration","Surface" };
+        int index = 0;
+        foreach (var box in halo.Options()) {
+            var group = new Forms.ToolStripMenuItem(names[index++]);
+            menu.Add(group);
+            for (int i=0;i<box.Items.Count;i++) {
+                int choice = i;
+                var item = new Forms.ToolStripMenuItem(box.Items[i].ToString());
+                item.Click += (_,__) => { box.SelectedIndex = choice; halo.Preview(); };
+                group.DropDownOpening += (_,__) => item.Checked = box.SelectedIndex == choice;
+                group.DropDownItems.Add(item);
+            }
+        }
+        menu.Add(new Forms.ToolStripSeparator());
+
         tray.ContextMenuStrip.Items.Add("Exit",null,(_,__) => app.Shutdown());
         halo.Closing += (_,e) => { e.Cancel = true; halo.Hide(); };
         Open();
@@ -106,7 +178,10 @@ class Halo : Window
     Halo(bool test)
     {
         Title = "HaloNotify";
-        Width = 430;
+        using var logo = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
+        Icon = Imaging.CreateBitmapSourceFromHIcon(logo.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
+        MinWidth = 390;
+        Width = 460;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Ink("#161827");
@@ -114,13 +189,17 @@ class Halo : Window
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 14;
         var panel = new StackPanel { Margin = new Thickness(28) };
-        Content = panel;
+        panel.MaxWidth = 480;
+        panel.VerticalAlignment = VerticalAlignment.Center;
+        Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        MaxHeight = SystemParameters.WorkArea.Height;
         panel.Children.Add(new TextBlock { Text = "\u25EF   HaloNotify", FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Turquoise });
         panel.Children.Add(new TextBlock { Text = "NOTIFICATION STYLE", Margin = new Thickness(0,22,0,10), FontSize = 11 });
         var group = new StackPanel();
         panel.Children.Add(new Border { Background = Ink("#202438"), CornerRadius = new CornerRadius(14), Padding = new Thickness(16,10,16,10), Child = group });
         var labels = new[] { "Position", "Theme", "Animation", "Width", "Duration", "Surface" };
         var boxes = Options();
+        foreach (var box in boxes) StyleChoice(box);
         try {
             var values = File.ReadAllLines(settings);
             for (int i=0; i<Math.Min(values.Length,boxes.Length); i++)
@@ -143,6 +222,7 @@ class Halo : Window
         }
         var preview = new Button { Content = "Preview notification", Background = Brushes.Turquoise, Height = 40, Margin = new Thickness(0,18,0,10) };
         preview.Click += (_,__) => Preview();
+        if (!test) surface.SelectionChanged += (_,__) => { if (IsVisible) Preview(); };
         panel.Children.Add(preview);
         panel.Children.Add(listen);
         listen.Click += async (_,__) => {
@@ -238,7 +318,13 @@ class Halo : Window
         popup?.Close();
         var area = SystemParameters.WorkArea;
         bool dark = theme.SelectedIndex == 0;
-        var width = Math.Min(size.SelectedIndex == 0 ? 356 : 460,area.Width-32);
+        bool auto = size.SelectedIndex == 2;
+        double width = size.SelectedIndex == 0 ? 356 : 460;
+        if (auto) {
+            double text = Math.Max(MeasureLine(source,12,true),Math.Max(MeasureLine(title,16,true),MeasureLine(body,13,false)));
+            width = Math.Max(356,Math.Min(620,Math.Ceiling(text)+96));
+        }
+        width = Math.Min(width,area.Width-32);
         var scale = new ScaleTransform();
         var card = new Border {
             Background = Ink(dark ? "#F0151722" : "#F0FAFAFF"), CornerRadius = new CornerRadius(26),
@@ -247,7 +333,7 @@ class Halo : Window
         };
         bool glass = surface.SelectedIndex == 1 && !SystemParameters.HighContrast;
         var window = new Window {
-            Width = width, Height = 108, WindowStyle = WindowStyle.None, AllowsTransparency = !glass,
+            Width = width, MinHeight = 108, SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.None, AllowsTransparency = !glass,
             Background = Brushes.Transparent, ShowActivated = false, Topmost = true, ShowInTaskbar = false,
             ResizeMode = ResizeMode.NoResize, Content = card, Top = area.Top+14,
             Left = position.SelectedIndex == 0 ? area.Left+(area.Width-width)/2 : area.Right-width-16
@@ -261,6 +347,8 @@ class Halo : Window
         layout.Children.Add(copy);
         void Line(string value,int font,bool bold,string color) => copy.Children.Add(new TextBlock {
             Text = value.Replace('\n',' ').Replace('\r',' '), FontSize = font, Foreground = Ink(color),
+            TextWrapping = auto ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            MaxHeight = auto ? font*4.3 : double.PositiveInfinity,
             FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(0,1,0,1)
         });
@@ -289,7 +377,10 @@ class Halo : Window
             card.CornerRadius = new CornerRadius(8);
             window.SourceInitialized += (_,__) => {
                 if (Frost(window,dark))
-                    card.Background = Ink(dark ? "#70151722" : "#80FAFAFF");
+                {
+                    card.Background = new LinearGradientBrush(Ink(dark ? "#60435B78" : "#70D1FAFF").Color, Ink(dark ? "#45101730" : "#50FFFFFF").Color, 120);
+                    card.BorderBrush = Ink("#90C3F7FF");
+                }
                 else {
                     card.Background = Ink(dark ? "#151722" : "#FAFAFF");
                     status.Text = "Windows Acrylic unavailable. Using a solid background.";

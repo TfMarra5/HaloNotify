@@ -2,7 +2,7 @@
 
 Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT licensed, experimental v0.1.
 
-Choose a centered capsule or a top-right card on the primary display. Combine Midnight or Pearl with two widths, three durations and expand, fade or no motion. Click a banner to dismiss it. The tray menu provides Settings, Preview and Exit.
+Choose a centered capsule or a top-right card on the primary display. Combine Midnight or Pearl with Compact, Wide or Automatic width, three durations and expand, fade or no motion. Click a banner to dismiss it. Right-click the tray ring to connect, disconnect, change any style option or preview a banner. Automatic width measures the text, expands up to 620 device-independent pixels and wraps long messages.
 
 ## Screenshots
 
@@ -40,4 +40,4 @@ Windows banners remain active. Use **Manage duplicate banners in Windows** to op
 
 ## Smoke test
 
-With HaloNotify closed, run `(Start-Process .\bin\HaloNotify.exe -ArgumentList --test -Wait -PassThru).ExitCode`. Zero means both preview configurations opened. This does not exercise permissions, source app delivery or startup. There is no signed installer yet.
+With HaloNotify closed, run `(Start-Process .\bin\HaloNotify.exe -ArgumentList --test -Wait -PassThru).ExitCode`. Zero means both preview configurations opened and a long message expanded in Automatic mode. Exit code 3 indicates Acrylic was unavailable, and 4 indicates sizing failed. This does not exercise permissions, source app delivery or startup. There is no signed installer yet.
