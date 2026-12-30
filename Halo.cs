@@ -26,26 +26,98 @@ class Halo : Window
     readonly TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,12,0,0) };
     readonly ComboBox surface = Select("Translucent", "Frosted glass");
 
-    [StructLayout(LayoutKind.Sequential)]
-    struct Margins { public int Left, Right, Top, Bottom; }
-    [DllImport("dwmapi.dll")]
-    static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
-    [DllImport("dwmapi.dll")]
-    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    readonly ComboBox sound = Select("Soft ping","Muted");
+    readonly System.Media.SoundPlayer ping = new System.Media.SoundPlayer(PingWave());
+    bool silentTest;
 
-    // Desktop Acrylic requires a non-layered window with a transparent client area.
-    static bool Frost(Window window, bool dark)
+    static Stream PingWave()
     {
-        var hwnd = new WindowInteropHelper(window).Handle;
-        var source = HwndSource.FromHwnd(hwnd);
-        source.CompositionTarget.BackgroundColor = Colors.Transparent;
-        var frame = new Margins { Left=-1, Right=-1, Top=-1, Bottom=-1 };
-        int mode = dark ? 1 : 0, rounded = 2, transient = 3;
-        DwmSetWindowAttribute(hwnd,20,ref mode,sizeof(int));
-        DwmSetWindowAttribute(hwnd,33,ref rounded,sizeof(int));
-        return DwmExtendFrameIntoClientArea(hwnd,ref frame) == 0 &&
-               DwmSetWindowAttribute(hwnd,38,ref transient,sizeof(int)) == 0;
+        const int rate=44100, count=rate*38/100;
+        var stream=new MemoryStream();
+        using var w=new BinaryWriter(stream,System.Text.Encoding.ASCII,true);
+        w.Write("RIFF".ToCharArray()); w.Write(36+count*2);
+        w.Write("WAVEfmt ".ToCharArray()); w.Write(16); w.Write((short)1);
+        w.Write((short)1); w.Write(rate); w.Write(rate*2);
+        w.Write((short)2); w.Write((short)16);
+        w.Write("data".ToCharArray()); w.Write(count*2);
+        for(int i=0;i<count;i++) {
+            double t=(double)i/rate, phase=2*Math.PI*880*t;
+            double env=(1-Math.Exp(-350*t))*Math.Exp(-15*t)*Math.Min(1,(count-i)/600.0);
+            w.Write((short)(6200*env*(Math.Sin(phase)+0.18*Math.Sin(2.03*phase))));
+        }
+        stream.Position=0;
+        return stream;
     }
+
+    sealed class TraySkin : Forms.ToolStripProfessionalRenderer
+    {
+        static readonly System.Drawing.Color Base=System.Drawing.Color.FromArgb(22,24,39);
+        static readonly System.Drawing.Color Mint=System.Drawing.Color.FromArgb(88,227,208);
+        public TraySkin() { RoundedEdges=false; }
+        protected override void OnRenderToolStripBackground(Forms.ToolStripRenderEventArgs e) => e.Graphics.Clear(Base);
+        protected override void OnRenderImageMargin(Forms.ToolStripRenderEventArgs e) { }
+        protected override void OnRenderMenuItemBackground(Forms.ToolStripItemRenderEventArgs e) {
+            if(!e.Item.Selected) return;
+            using var brush=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(43,54,78));
+            e.Graphics.FillRectangle(brush,0,0,e.Item.Width,e.Item.Height);
+            using var stripe=new System.Drawing.SolidBrush(Mint);
+            e.Graphics.FillRectangle(stripe,0,0,3,e.Item.Height);
+        }
+        protected override void OnRenderItemText(Forms.ToolStripItemTextRenderEventArgs e) {
+            e.TextColor=e.Item.Selected || e.Item is Forms.ToolStripLabel || e.Item is Forms.ToolStripMenuItem { Checked:true }
+                ? Mint : System.Drawing.Color.WhiteSmoke;
+            base.OnRenderItemText(e);
+        }
+        protected override void OnRenderArrow(Forms.ToolStripArrowRenderEventArgs e) {
+            e.ArrowColor=Mint;
+            base.OnRenderArrow(e);
+        }
+        protected override void OnRenderItemCheck(Forms.ToolStripItemImageRenderEventArgs e) {
+            using var brush=new System.Drawing.SolidBrush(Mint);
+            e.Graphics.FillEllipse(brush,e.ImageRectangle.Left+4,e.ImageRectangle.Top+4,8,8);
+        }
+        protected override void OnRenderSeparator(Forms.ToolStripSeparatorRenderEventArgs e) {
+            using var pen=new System.Drawing.Pen(System.Drawing.Color.FromArgb(53,61,83));
+            e.Graphics.DrawLine(pen,10,3,e.Item.Width-10,3);
+        }
+        protected override void OnRenderToolStripBorder(Forms.ToolStripRenderEventArgs e) {
+            using var pen=new System.Drawing.Pen(System.Drawing.Color.FromArgb(62,74,96));
+            e.Graphics.DrawRectangle(pen,0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Accent { public int State, Flags, Tint, Animation; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct AttributeData { public int Id; public IntPtr Data; public int Size; }
+    [DllImport("user32.dll")]
+    static extern bool SetWindowCompositionAttribute(IntPtr hwnd,ref AttributeData data);
+    [DllImport("gdi32.dll")]
+    static extern IntPtr CreateRoundRectRgn(int x,int y,int right,int bottom,int w,int h);
+    [DllImport("user32.dll")]
+    static extern int SetWindowRgn(IntPtr hwnd,IntPtr region,bool repaint);
+    [DllImport("gdi32.dll")]
+    static extern bool DeleteObject(IntPtr handle);
+
+    static bool Frost(Window window,bool dark)
+    {
+        var hwnd=new WindowInteropHelper(window).Handle;
+        double dpi=VisualTreeHelper.GetDpi(window).DpiScaleX;
+        int d=(int)(52*dpi);
+        var region=CreateRoundRectRgn(0,0,(int)(window.ActualWidth*dpi)+1,(int)(window.ActualHeight*dpi)+1,d,d);
+        if(region==IntPtr.Zero) return false;
+        if(SetWindowRgn(hwnd,region,true)==0) { DeleteObject(region); return false; }
+        var data=new AttributeData {Id=19,Size=Marshal.SizeOf<Accent>()};
+        data.Data=Marshal.AllocHGlobal(data.Size);
+        try {
+            var accent=new Accent {State=4,Flags=2,Tint=dark ? 0x55251810 : 0x55FFF9ED};
+            Marshal.StructureToPtr(accent,data.Data,false);
+            return SetWindowCompositionAttribute(hwnd,ref data);
+        } catch(EntryPointNotFoundException) { return false; }
+        finally { Marshal.FreeHGlobal(data.Data); }
+    }
+
+
     static void StyleChoice(ComboBox box)
     {
         box.Foreground = Brushes.White;
@@ -186,7 +258,7 @@ class Halo : Window
             halo.motion.SelectedIndex = 2; halo.surface.SelectedIndex = 1;
             halo.Preview();
             if (halo.popup?.IsVisible != true) return 2;
-            if (halo.status.Text.StartsWith("Windows Acrylic unavailable")) return 3;
+            if (halo.status.Text.StartsWith("Native blur unavailable")) return 3;
             halo.size.SelectedIndex = 2;
             halo.ShowCard("Test","Long notification",new string('W',160),null);
             return halo.popup.Width > 460 && halo.popup.ActualHeight > 108 ? 0 : 4;
@@ -194,6 +266,11 @@ class Halo : Window
         using var appIcon = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
         using var tray = new Forms.NotifyIcon { Icon = appIcon, Text = "HaloNotify", Visible = true, ContextMenuStrip = new Forms.ContextMenuStrip() };
         void Open() { halo.Show(); halo.WindowState = WindowState.Normal; halo.Activate(); }
+        var skin = new TraySkin();
+        tray.ContextMenuStrip.Renderer = skin;
+        tray.ContextMenuStrip.Font = new System.Drawing.Font("Segoe UI",10);
+        tray.ContextMenuStrip.Items.Add(new Forms.ToolStripLabel("HALO  /  NOTIFY") { Padding = new Forms.Padding(0,8,0,8) });
+        tray.ContextMenuStrip.Items.Add(new Forms.ToolStripSeparator());
         tray.DoubleClick += (_,__) => Open();
         tray.ContextMenuStrip.Items.Add("Settings",null,(_,__) => Open());
         tray.ContextMenuStrip.Items.Add("Preview",null,(_,__) => halo.Preview());
@@ -207,10 +284,11 @@ class Halo : Window
             connect.Enabled = halo.listen.IsEnabled;
         };
         menu.Add(new Forms.ToolStripSeparator());
-        var names = new[] { "Position","Theme","Animation","Width","Duration","Surface" };
+        var names = new[] { "Position","Theme","Animation","Width","Duration","Surface","Sound" };
         int index = 0;
         foreach (var box in halo.Options()) {
             var group = new Forms.ToolStripMenuItem(names[index++]);
+            group.DropDown.Renderer = skin;
             menu.Add(group);
             for (int i=0;i<box.Items.Count;i++) {
                 int choice = i;
@@ -224,14 +302,17 @@ class Halo : Window
 
         menu.Add("Check for updates",null,async (_,__) => { Open(); await halo.CheckUpdates(); });
         tray.ContextMenuStrip.Items.Add("Exit",null,(_,__) => app.Shutdown());
+        foreach (Forms.ToolStripItem entry in menu)
+            if (entry is Forms.ToolStripMenuItem) entry.Padding = new Forms.Padding(4,5,8,5);
         halo.Closing += (_,e) => { e.Cancel = true; halo.Hide(); };
         Open();
         return app.Run();
     }
 
-    ComboBox[] Options() => new[] { position, theme, motion, size, duration, surface };
+    ComboBox[] Options() => new[] { position, theme, motion, size, duration, surface, sound };
     Halo(bool test)
     {
+        silentTest = test;
         Title = "HaloNotify";
         using var logo = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
         Icon = Imaging.CreateBitmapSourceFromHIcon(logo.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
@@ -252,7 +333,7 @@ class Halo : Window
         panel.Children.Add(new TextBlock { Text = "NOTIFICATION STYLE", Margin = new Thickness(0,22,0,10), FontSize = 11 });
         var group = new StackPanel();
         panel.Children.Add(new Border { Background = Ink("#202438"), CornerRadius = new CornerRadius(14), Padding = new Thickness(16,10,16,10), Child = group });
-        var labels = new[] { "Position", "Theme", "Animation", "Width", "Duration", "Surface" };
+        var labels = new[] { "Position", "Theme", "Animation", "Width", "Duration", "Surface","Sound" };
         var boxes = Options();
         foreach (var box in boxes) StyleChoice(box);
         try {
@@ -394,7 +475,7 @@ class Halo : Window
         };
         bool glass = surface.SelectedIndex == 1 && !SystemParameters.HighContrast;
         var window = new Window {
-            Width = width, MinHeight = 108, SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.None, AllowsTransparency = !glass,
+            Width = width, MinHeight = 108, SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.None, AllowsTransparency = true,
             Background = Brushes.Transparent, ShowActivated = false, Topmost = true, ShowInTaskbar = false,
             ResizeMode = ResizeMode.NoResize, Content = card, Top = area.Top+14,
             Left = position.SelectedIndex == 0 ? area.Left+(area.Width-width)/2 : area.Right-width-16
@@ -434,22 +515,20 @@ class Halo : Window
         timeout.Tick += (_,__) => { timeout.Stop(); if (style==2) window.Close(); else Animate(false); };
         window.Closed += (_,__) => { timeout.Stop(); if (popup==window) popup=null; };
         window.MouseLeftButtonUp += (_,__) => window.Close();
-        if (glass) {
-            card.CornerRadius = new CornerRadius(8);
-            window.SourceInitialized += (_,__) => {
-                if (Frost(window,dark))
-                {
-                    card.Background = new LinearGradientBrush(Ink(dark ? "#60435B78" : "#70D1FAFF").Color, Ink(dark ? "#45101730" : "#50FFFFFF").Color, 120);
-                    card.BorderBrush = Ink("#90C3F7FF");
-                }
-                else {
-                    card.Background = Ink(dark ? "#151722" : "#FAFAFF");
-                    status.Text = "Windows Acrylic unavailable. Using a solid background.";
-                }
-            };
-        }
         window.Show();
-
+        if (glass) {
+            bool accepted = Frost(window,dark);
+            var tint = new LinearGradientBrush { StartPoint=new Point(0,0), EndPoint=new Point(1,1) };
+            tint.GradientStops.Add(new GradientStop(Ink(dark ? "#94628FAA" : "#B5CDFFFF").Color,0));
+            tint.GradientStops.Add(new GradientStop(Ink(dark ? "#921B2942" : "#B3FFFFFF").Color,.45));
+            tint.GradientStops.Add(new GradientStop(Ink(dark ? "#8C483B72" : "#ADE0D5FF").Color,1));
+            card.Background = tint;
+            card.BorderBrush = Ink("#B3D4FAFF");
+            if (!accepted) status.Text = "Native blur unavailable. Showing tinted glass.";
+        }
+        if (!silentTest && sound.SelectedIndex==0) {
+            try { ping.Play(); } catch (Exception) { status.Text = "Sound unavailable."; }
+        }
         if (style!=2) Animate(true);
         timeout.Start();
     }

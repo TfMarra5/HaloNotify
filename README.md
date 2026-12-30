@@ -1,6 +1,6 @@
 # HaloNotify
 
-Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT licensed, experimental v0.2.
+Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT licensed, experimental v0.3.
 
 Choose a centered capsule or a top-right card on the primary display. Combine Midnight or Pearl with Compact, Wide or Automatic width, three durations and expand, fade or no motion. Click a banner to dismiss it. Right-click the tray ring to connect, disconnect, change any style option or preview a banner. Automatic width measures the text, expands up to 620 device-independent pixels and wraps long messages.
 
@@ -11,6 +11,12 @@ Choose a centered capsule or a top-right card on the primary display. Combine Mi
 | <img src="docs/screenshots/settings.png" width="330" alt="HaloNotify settings with the top center position and Expand animation selected"> | **Midnight · Compact**<br><br><img src="docs/screenshots/midnight.png" width="356" alt="Dark compact notification with a turquoise ring"><br><br>**Pearl · Wide**<br><br><img src="docs/screenshots/pearl.png" width="460" alt="Light wide notification with a turquoise ring"> |
 
 Both banners use the built-in preview message. Try them without granting notification access.
+
+## Tray shortcuts and sound
+
+<img src="docs/screenshots/tray.png" width="208" alt="Dark HaloNotify tray menu with quick settings">
+
+Choose **Sound > Soft ping** or **Muted** in the tray or settings. Each banner and manual preview plays a short locally generated tone by default. Windows sounds are separate and may also play. Mute HaloNotify if you prefer the original app sounds.
 
 ## Run a preview
 
@@ -42,7 +48,7 @@ To update, exit from the tray, get the latest source with `git pull --ff-only` i
 
 Notification access exposes potentially private messages. The app reads Notification Center locally every second, ignores the initial history and displays the newest new generic toast with its app logo when available. It saves only style preferences. No telemetry. Manual update checks request the public manifest from GitHub with the app version in the user agent. Notification content stays local. Disconnect before screen sharing, as the overlay can show messages even during Do Not Disturb.
 
-Windows banners remain active. Use **Manage duplicate banners in Windows** to open notification settings. To avoid duplicates, disable banners for individual apps in Windows Settings while keeping Notification Center delivery enabled. Restore those settings if you stop using HaloNotify. Native action buttons remain in Notification Center. Brief or simultaneous alerts can be missed. Choose **Surface > Frosted glass** to request background blur. This effect requests Desktop Acrylic on Windows 11 22H2 or newer. Windows can disable blur depending on accessibility, transparency and power settings. The default Translucent option works without it.
+Windows banners remain active. Use **Manage duplicate banners in Windows** to open notification settings. To avoid duplicates, disable banners for individual apps in Windows Settings while keeping Notification Center delivery enabled. Restore those settings if you stop using HaloNotify. Native action buttons remain in Notification Center. Brief or simultaneous alerts can be missed. Choose **Surface > Frosted glass** to request background blur. This effect combines a tinted gradient with an experimental acrylic request through the undocumented Windows composition API. A successful request does not guarantee visible blur. Windows can disable blur depending on accessibility, transparency and power settings. The default Translucent option works without it.
 
 ## Smoke test
 
