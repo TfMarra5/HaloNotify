@@ -7,7 +7,7 @@ Customize how Windows notification banners look, where they appear and how long 
 | **Windows 11 x64** | Supported. The current installer requires Developer Mode. |
 | **Linux** | Planned. No build or release date yet. |
 
-Experimental v0.8.0 | C# and WPF | MIT license | [Version history](CHANGELOG.md)
+Beta v0.9.0-beta.1 | C# and WPF | MIT license | [Version history](CHANGELOG.md)
 
 ![Expand animation with a demo message](docs/screenshots/expand.gif)
 
@@ -47,7 +47,9 @@ Choose Soft ping, Bubble, Crystal, Low tap, Breeze or Muted under **Sound** in t
 
 ## Install or preview on Windows 11 x64
 
-Open **HaloNotify-Setup-0.8.0.exe** to compare frosted Light and Dark with a built-in illustration. No settings change until you choose **Install HaloNotify 0.8.0**. The installer contains the compiled app and requires Windows 11 Developer Mode for package registration. It restarts HaloNotify, preserves the existing package identity and checks the installed version. Check the version next to the app name after launch.
+This is an unsigned test build. Installing it replaces the previous HaloNotify installation. Returning to an older version requires uninstalling the beta first. [Read the beta test guide](docs/BETA.md) for verification, known limitations and feedback instructions.
+
+Open **HaloNotify-Setup-0.9.0-beta.1.exe** to compare frosted Light and Dark with a built-in illustration. No settings change until you choose **Install HaloNotify 0.9.0-beta.1**. The installer contains the compiled app and requires Windows 11 Developer Mode for package registration. It restarts HaloNotify, preserves the existing package identity and checks the installed version. Check the version next to the app name after launch.
 
 ## Check your first notification
 
@@ -75,13 +77,15 @@ Select **Preview notification**. Closing Settings hides the app in the system tr
 1. Use a Windows 11 development machine with Developer Mode enabled for loose package registration. The .NET 10 SDK and Windows 11 SDK are required for source builds.
 2. Double-click **Install.cmd** in the project folder. It calls Windows PowerShell 5.1 for setup. This builds, registers and launches the app for the current user. It does not change Developer Mode or execution policy.
 3. Follow **Check your first notification** above. For an optional external test, run `.\install.ps1 -TestNotification`. This submits a silent Windows toast with a timestamp and suppresses its native popup. Check Win+N for the timestamp and look for the matching HaloNotify banner at the top. A submission message alone does not confirm delivery. If access was denied, check Windows notification access privacy settings.
-4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.8.0.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
+4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.9.0.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
 
 ## Troubleshooting startup
 
 **Retry startup check** means Windows did not return the sign-in setting. HaloNotify keeps the last confirmed value and retries while Settings is visible. Clicking the label checks again without changing the setting. If you see **Startup in Windows**, review HaloNotify under **Settings > Apps > Startup**. A managed setting follows Windows policy.
 
 ## Updates
+
+Beta builds are opt-in. Current installations check for newer stable versions only. Use the matching versioned installer to try a beta. The Windows package version for this build is `0.9.0.0`.
 
 **Coming from 0.5 or earlier?** Use the versioned setup executable once. Running Install.cmd from an old checkout rebuilds that old version. The older checker can only open a web page.
 

@@ -10,7 +10,8 @@ partial class Halo
 {
     static bool CheckRelease()
     {
-        if (typeof(Halo).Assembly.GetName().Version != InstalledVersion())
+        if (typeof(Halo).Assembly.GetName().Version != InstalledVersion() ||
+            AppVersion.Split('-')[0] != InstalledVersion().ToString(3))
             return false;
         byte[] binary = File.ReadAllBytes(typeof(Halo).Assembly.Location);
         using var sha = System.Security.Cryptography.SHA256.Create();
@@ -30,7 +31,10 @@ partial class Halo
             return false;
         }
         catch (InvalidDataException) { }
-        foreach (var invalid in new[] { json.Replace("false", "true"), json.Replace("v0.10.0", "../invalid") })
+        foreach (var invalid in new[] { json.Replace("false", "true"), json.Replace("v0.10.0", "../invalid"),
+            json.Replace("v0.10.0", "v0.10.0-beta.1"),
+            json.Replace(@"""prerelease"":false", @"""prerelease"":true"),
+            json.Replace(@"""draft"":false", @"""draft"":true") })
             try
             {
                 Parse(invalid);

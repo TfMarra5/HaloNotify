@@ -30,6 +30,7 @@ partial class Halo
             AllowsTransparency = true,
             Background = Brushes.Transparent,
             ShowActivated = false,
+            Opacity = silentTest ? 0 : 1,
             Topmost = true,
             ShowInTaskbar = false,
             ResizeMode = ResizeMode.NoResize,

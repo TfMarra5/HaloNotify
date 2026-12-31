@@ -106,7 +106,7 @@ partial class Halo
         var toggle = halo.ThemeSwitch();
         DockPanel.SetDock(toggle, Dock.Right);
         header.Children.Add(toggle);
-        header.Children.Add(new TextBlock { Text = "HaloNotify   v" + AppVersion, FontSize = 23,
+        header.Children.Add(new TextBlock { Text = "HaloNotify   v" + AppVersion, FontSize = 20,
             Margin = new Thickness(12,0,0,0), VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold });
         stack.Children.Add(header);
         halo.theme.SelectedIndex = 1;
@@ -115,7 +115,7 @@ partial class Halo
         halo.sound.SelectedIndex = 1;
         halo.BuildStage(stack);
         halo.theme.SelectionChanged += (_,__) => halo.replayStage?.Invoke();
-        var message = new TextBlock { Text = "Windows 11 x64  /  Developer Mode required. Installation restarts HaloNotify and keeps your settings.",
+        var message = new TextBlock { Text = "Windows 11 x64 with Developer Mode required. This unsigned build restarts HaloNotify and keeps your settings. You can try the preview without installing.",
             TextWrapping = TextWrapping.Wrap, Foreground = Ink("#BDCEED"), FontSize = 13, Margin = new Thickness(0,18,0,12) };
         stack.Children.Add(message);
         var install = new Button { Content = "Install HaloNotify " + AppVersion, Height = 42 };
@@ -135,7 +135,7 @@ partial class Halo
                 message.Text = ex.Message;
                 install.Content = "Waiting for Windows";
             } catch (Exception ex) {
-                message.Text = "Setup failed. " + ex.Message;
+                message.Text = $"Setup failed (0x{ex.HResult:X8}). " + ex.Message;
                 install.IsEnabled = true;
             } finally {
                 registering = false;

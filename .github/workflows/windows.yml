@@ -1,7 +1,7 @@
 name: Windows build
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/0.9-beta']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -13,6 +13,9 @@ jobs:
   smoke:
     runs-on: windows-latest
     timeout-minutes: 10
+    outputs:
+      channel: ${{ steps.verify.outputs.channel }}
+      version: ${{ steps.verify.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,30 +26,21 @@ jobs:
       - name: Compile HaloNotify
         shell: pwsh
         run: ./build.ps1
-      - name: Run offline smoke test
+      - name: Verify the installer and run the embedded app tests
+        id: verify
         shell: pwsh
         run: |
-          $app = Start-Process ./bin/HaloNotify.exe -ArgumentList --test -PassThru
-          if (!$app.WaitForExit(45000)) { throw 'Smoke test timed out' }
-          if ($app.ExitCode -ne 0) { throw "Smoke test failed ($($app.ExitCode))" }
-
-      - name: Verify setup payload
-        shell: pwsh
-        run: |
-          $setup = Get-Item ./dist/HaloNotify-Setup-*.exe
-          $check = Start-Process $setup.FullName -ArgumentList --verify -PassThru -Wait
-          if ($check.ExitCode -ne 0) { throw 'Setup verification failed' }
-          $embedded = Get-Item ./dist/verify/*/HaloNotify.exe
-          if ((Get-FileHash $embedded).Hash -ne (Get-FileHash ./bin/HaloNotify.exe).Hash) {
-            throw 'Unexpected setup payload'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            ./verify-release.ps1 -Tag $env:GITHUB_REF_NAME
+          } else {
+            ./verify-release.ps1
           }
-          Copy-Item ./bin/HaloNotify.exe ./dist/
-      - name: Save tested release binary
+      - name: Save tested release files
         if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: HaloNotify
-          path: dist/*.exe
+          path: dist/packages/${{ steps.verify.outputs.version }}/
           if-no-files-found: error
 
   publish:
@@ -59,13 +53,18 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: HaloNotify
-      - name: Publish stable binary
+      - name: Publish only the verified channel
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.smoke.outputs.version }}
+          CHANNEL: ${{ needs.smoke.outputs.channel }}
         run: |
-          $version = [Reflection.AssemblyName]::GetAssemblyName("$PWD/HaloNotify.exe").Version
-          if ($version.Revision -ne 0 -or $env:GITHUB_REF_NAME -cne "v$($version.ToString(3))") {
-            throw 'Tag must match the manifest version'
-          }
-          gh release create $env:GITHUB_REF_NAME ./HaloNotify.exe "./HaloNotify-Setup-$($version.ToString(3)).exe" --repo $env:GITHUB_REPOSITORY --verify-tag --generate-notes
+          if ($env:GITHUB_REF_NAME -cne "v$env:VERSION") { throw 'Unexpected release tag' }
+          $assets = @("./HaloNotify-Setup-$env:VERSION.exe", "./SHA256SUMS.txt")
+          if ($env:CHANNEL -cmatch '^beta\.[1-9][0-9]*$') {
+            $assets += '--prerelease', '--latest=false'
+          } elseif ($env:CHANNEL -ceq 'stable') {
+            $assets += './HaloNotify.exe'
+          } else { throw 'Unexpected release channel' }
+          gh release create $env:GITHUB_REF_NAME @assets --repo $env:GITHUB_REPOSITORY --verify-tag --generate-notes

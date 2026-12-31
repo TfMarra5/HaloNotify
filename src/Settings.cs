@@ -13,7 +13,9 @@ partial class Halo
     // Keep this order for compatibility with the first preference file format.
     static readonly string[] OptionLabels = { "Position", "Theme", "Animation", "Width", "Duration", "Surface", "Sound", "Monitor" };
     ComboBox[] Options() => new[] { position, theme, motion, size, duration, surface, sound, monitor };
-    static string AppVersion => typeof(Halo).Assembly.GetName().Version.ToString(3);
+    static string AppVersion => ((System.Reflection.AssemblyInformationalVersionAttribute)
+        Attribute.GetCustomAttribute(typeof(Halo).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute)))
+        .InformationalVersion;
 
     Halo(bool test, bool setup = false)
     {
@@ -305,11 +307,7 @@ partial class Halo
         var footer = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
         DockPanel.SetDock(updates, Dock.Right);
         footer.Children.Add(updates);
-        try
-        {
-            updateInfo.Text = "HaloNotify v" + InstalledVersion().ToString(3);
-        }
-        catch (Exception) { updateInfo.Text = "Local version unavailable."; }
+        updateInfo.Text = "HaloNotify v" + AppVersion;
         footer.Children.Add(updateInfo);
         panel.Children.Add(footer);
         panel.Children.Add(status);

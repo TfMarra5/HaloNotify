@@ -76,7 +76,7 @@ partial class Halo
             var release = await Release.Latest(client);
             if (release == null || release.Version <= local)
             {
-                updateInfo.Text = "HaloNotify v" + local.ToString(3) + (onLaunch ? "" : " - No newer release.");
+                updateInfo.Text = "HaloNotify v" + AppVersion + (onLaunch ? "" : " - No newer stable release.");
                 return;
             }
             if (!installed)

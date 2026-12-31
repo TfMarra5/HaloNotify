@@ -2,6 +2,13 @@
 
 This file tracks development builds for Windows 11 x64. Published downloads are listed separately in [GitHub Releases](https://github.com/TfMarra5/HaloNotify/releases).
 
+## 0.9.0-beta.1
+
+- Identify test builds in Settings and setup. Show the Windows requirement and unsigned status before installation.
+- Remove the dark square behind HaloNotify's own icon in light banners.
+- Verify every embedded file, run the packaged app's offline tests and generate SHA-256 checksums.
+- Keep beta installers separate from the automatic stable update channel.
+
 ## 0.8.0
 
 - Use **Test delivery** while connected to check whether a silent Windows notification reaches the banner on the Settings display.
