@@ -40,3 +40,10 @@ $version = ([xml](Get-Content -Raw AppxManifest.xml)).Package.Identity.Version
 '[assembly: System.Reflection.AssemblyVersion("' + $version + '")]' | Set-Content obj\Version.cs -Encoding ASCII
 dotnet $csc /nullable:enable /nologo /win32icon:obj\Halo.ico /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" obj\Version.cs src\*.cs tests\*.cs
 if ($LASTEXITCODE) { throw "Compilation failed" }
+
+# The setup preview shares UI code but carries its own immutable application payload.
+New-Item -ItemType Directory -Force dist | Out-Null
+$payload = 'HaloNotify.exe','AppxManifest.xml','Logo44.png','Logo50.png','Logo150.png' | ForEach-Object { "/resource:bin\$_,$_" }
+$release = ([version]$version).ToString(3)
+dotnet $csc /nullable:enable /nologo /win32icon:obj\Halo.ico /nostdlib /target:winexe /platform:x64 /main:Setup "/out:dist\HaloNotify-Setup-$release.exe" $refs "/r:$meta" $payload obj\Version.cs src\*.cs tests\*.cs setup\Setup.cs
+if ($LASTEXITCODE) { throw 'Setup compilation failed' }

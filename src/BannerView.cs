@@ -24,7 +24,7 @@ partial class Halo
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                if (pixels[(y * w + x) * 4 + 3] < 12)
+                if (pixels[(y * w + x) * 4 + 3] < 32)
                     continue;
                 left = Math.Min(left, x);
                 right = Math.Max(right, x);
@@ -82,10 +82,10 @@ partial class Halo
             RenderTransformOrigin = new Point(.5, 0);
             var layout = new DockPanel();
             if (icon == null)
-                layout.Children.Add(Ring(39));
+                layout.Children.Add(Ring(42));
             else
             {
-                var image = new Image { Width = 44, Height = 44, Source = icon, Stretch = Stretch.Uniform };
+                var image = new Image { Width = 44, Height = 44, Source = icon, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both };
                 RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
                 layout.Children.Add(image);
             }
@@ -126,7 +126,7 @@ partial class Halo
         public void SetGlass(ImageBrush texture, bool dark)
         {
             Background = texture;
-            BorderBrush = Ink(dark ? "#B3CDE6FF" : "#98637A98");
+            BorderBrush = Ink(dark ? "#B3CDE6FF" : "#C4536D95");
         }
 
         public void Animate(int style, bool enter, Action? finished = null)

@@ -22,6 +22,7 @@ partial class Halo
                 if (name == "wide" || name == "settings")
                     dc.DrawRectangle(Ink("#161827"), null, bounds);
                 var brush = new VisualBrush(view) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds };
+                if (view == halo.previewFrame) brush = new VisualBrush(view);
                 dc.DrawRectangle(brush, null, bounds);
             }
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
@@ -35,7 +36,7 @@ partial class Halo
 
         halo.duration.SelectedIndex = 1;
         halo.surface.SelectedIndex = 1;
-        halo.Width = 1150;
+        halo.Width = 1190;
         halo.MaxHeight = 1200;
         halo.Opacity = 0;
         halo.Show();
@@ -54,7 +55,7 @@ partial class Halo
             Save(frame, dark ? "midnight" : "pearl");
         }
         halo.theme.SelectedIndex = halo.size.SelectedIndex = halo.surface.SelectedIndex = 0;
-        var narrow = new Halo(true) { Width = 514, MaxHeight = 1200, Opacity = 0 };
+        var narrow = new Halo(true) { Width = 514, MaxHeight = 1600, Opacity = 0 };
         narrow.duration.SelectedIndex = 1;
         narrow.Show();
         narrow.UpdateLayout();

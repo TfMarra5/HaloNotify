@@ -22,6 +22,8 @@ Most files implement part of the same WPF window, `Halo`. The app uses shared co
 | Style the app | Controls.cs, Shell.cs, Audio.cs | Check keyboard navigation, narrow layouts and muted sound. |
 | Change updates | Release.cs, Updates.cs | Test malformed metadata, older versions and a modified download. |
 
+The versioned installer in `dist/` is built from `setup/Setup.cs`. Its sample uses the same preview controls, with no notification or screen permission. Pass `--verify` to validate and extract the embedded package under `dist/verify` without registering it.
+
 ## Screenshots and checks
 
 Run `Start-Process .\bin\HaloNotify.exe -ArgumentList --screenshots -Wait` from the repository root to regenerate the settings and banner PNGs. The fixtures in `tests/Screenshots.cs` use a local illustration and a fixed clock. Review the images before committing.
@@ -32,6 +34,6 @@ Format changes with `dotnet format whitespace src --folder` and `dotnet format w
 
 ## Maintaining the update channel
 
-Set the package version in `AppxManifest.xml` to X.Y.Z.0. The build embeds it in the executable. After testing, a matching tag such as `v0.6.0` triggers the Windows workflow. The publish job checks the version and attaches the tested HaloNotify.exe to a stable GitHub release. Protect release tags and restrict publishing access.
+Set the package version in `AppxManifest.xml` to X.Y.Z.0. The build embeds it in the executable. After testing, a matching tag such as `v0.6.1` triggers the Windows workflow. The publish job checks the version and attaches the tested HaloNotify.exe and matching standalone setup to a stable GitHub release. Protect release tags and restrict publishing access.
 
 The installed app keeps its existing manifest, capabilities and logos. Changes to package metadata, new dependencies or branding assets require a fresh installation. Test live registration, restart and preference retention on a Windows development machine before publishing. Until a signed installer is available, document the trust model in release notes.

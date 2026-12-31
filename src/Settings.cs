@@ -14,39 +14,71 @@ partial class Halo
     // Keep this order for compatibility with the first preference file format.
     static readonly string[] OptionLabels = { "Position", "Theme", "Animation", "Width", "Duration", "Surface", "Sound", "Monitor" };
     ComboBox[] Options() => new[] { position, theme, motion, size, duration, surface, sound, monitor };
-    Halo(bool test)
+    static string AppVersion => typeof(Halo).Assembly.GetName().Version.ToString(3);
+
+    Halo(bool test, bool setup = false)
     {
         silentTest = test;
         SourceInitialized += (_, __) => Caption();
         Activated += (_, __) => { Caption(); refreshStage?.Invoke(); };
-        Title = "HaloNotify";
+        Title = "HaloNotify v" + AppVersion;
         using var logo = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
         Icon = Imaging.CreateBitmapSourceFromHIcon(logo.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
         MinWidth = 434;
-        Width = SystemParameters.WorkArea.Width >= 1200 ? 1150 : 514;
+        Width = SystemParameters.WorkArea.Width >= 1100 ? Math.Min(1190, SystemParameters.WorkArea.Width - 24) : 530;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Ink("#161827");
         Foreground = Brushes.White;
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 14;
+        if (setup) return;
         var panel = new StackPanel { Margin = new Thickness(26, 18, 26, 18) };
         panel.MaxWidth = 512;
         panel.VerticalAlignment = VerticalAlignment.Center;
-        var columns = new Grid { MaxWidth = 1190, VerticalAlignment = VerticalAlignment.Center };
+        var columns = new Grid { MaxWidth = 1230, VerticalAlignment = VerticalAlignment.Center };
         columns.ColumnDefinitions.Add(new ColumnDefinition());
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         columns.Children.Add(panel);
-        var stage = new StackPanel { Width = 570, Margin = new Thickness(14, 0, 26, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
-        Grid.SetColumn(stage, 1);
-        columns.Children.Add(stage);
+        var stage = new StackPanel { Width = StageWidth + 4, Background = Brushes.Transparent };
+        var scaledStage = new Viewbox { Child = stage, StretchDirection = StretchDirection.DownOnly,
+            Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(scaledStage, 1);
         Content = new ScrollViewer { Content = columns, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        SizeChanged += (_, __) => stage.Visibility = ActualWidth >= 1070 ? Visibility.Visible : Visibility.Collapsed;
         MaxHeight = SystemParameters.WorkArea.Height;
         var brand = new StackPanel { Orientation = Orientation.Horizontal };
         brand.Children.Add(Ring(36));
         brand.Children.Add(new TextBlock { Text = "HaloNotify", FontFamily = new FontFamily("Segoe UI Variable Display"), FontWeight = FontWeights.SemiBold, FontSize = 26, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        brand.Children.Add(new TextBlock { Text = "v" + AppVersion, Foreground = Ink("#9AC4EF"),
+            FontSize = 13, Margin = new Thickness(12, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(brand);
+        // Keep the entire hover target visible even at high display scaling.
+        void PlaceStage(double width)
+        {
+            bool wide = width >= 1060;
+            if (wide == (scaledStage.Parent == columns) && scaledStage.Parent != null) return;
+            if (scaledStage.Parent is Panel old) old.Children.Remove(scaledStage);
+            if (wide)
+            {
+                scaledStage.Margin = new Thickness(6, 8, 24, 8);
+                scaledStage.Width = Math.Min(StageWidth + 4, width - 494);
+                columns.Children.Add(scaledStage);
+            }
+            else
+            {
+                scaledStage.Width = double.NaN;
+                scaledStage.Margin = new Thickness(0, 16, 0, 6);
+                panel.Children.Insert(1, scaledStage);
+            }
+        }
+        PlaceStage(Width);
+        SizeChanged += (_, e) => {
+            if (e.WidthChanged) {
+                PlaceStage(e.NewSize.Width);
+                if (scaledStage.Parent == columns)
+                    scaledStage.Width = Math.Min(StageWidth + 4, e.NewSize.Width - 494);
+            }
+        };
         panel.Children.Add(new TextBlock { Text = "NOTIFICATION STYLE", Foreground = Ink("#AABAD8"), Margin = new Thickness(0, 12, 0, 6), FontSize = 11 });
         var group = new StackPanel();
         panel.Children.Add(new Border { Background = Ink("#202438"), CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 10, 16, 10), Child = group });
@@ -87,6 +119,7 @@ partial class Halo
                 Preview();
         };
         if (!test)
+        {
         foreach (var box in boxes)
             box.SelectionChanged += (_, __) =>
             {
@@ -98,6 +131,7 @@ partial class Halo
                     previewDelay.Start();
                 }
             };
+        }
         var preview = new Button { Content = "Preview notification", Background = Ink("#78D6FF"), Height = 40, Margin = new Thickness(0, 12, 0, 4) };
         preview.Click += (_, __) => Preview();
         if (!test)

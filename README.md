@@ -1,6 +1,6 @@
 # HaloNotify
 
-Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT licensed, experimental v0.6.
+Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT licensed, experimental v0.6.1.
 
 Choose top center or top right on the primary display, a selected display or the display under the pointer. Combine Dark, Light or Auto (Windows app theme) with Compact, Wide or Automatic width, three durations and expand, fade or no motion. Hover to pause the timer and reveal the close hint. Right-click or select the close hint to dismiss. Left-click a live banner to ask Windows to activate its source app. Some apps cannot be activated this way. It does not navigate to a particular message. Right-click the tray ring to connect, disconnect, change any style option or preview a banner. Automatic width measures the text, expands up to 620 device-independent pixels and wraps long messages.
 
@@ -12,7 +12,7 @@ Choose top center or top right on the primary display, a selected display or the
 - **Private mode** hides message text on HaloNotify banners. It does not change Windows notifications or screen-sharing settings.
 - **Start at sign-in**, **Open in tray** and **Auto-connect** are independent. Enable all three after granting access for a quiet sign-in. Double-click the tray icon or launch again to reopen settings.
 - **Pause for full-screen apps and presentations** uses the Windows shell's busy, full-screen and presentation states. During a pause HaloNotify skips banners instead of replaying them later. Detection depends on the foreground app.
-- **Preview** appears next to the controls on wide windows. Hover anywhere on the illustration to replay the current style, including the countdown and exit. Hovering is silent. Click the card or choose **Preview notification** to try a desktop banner with sound. On narrow windows a style change previews a desktop banner.
+- **Preview** appears beside the controls on wide windows and above them on narrow windows. Hover anywhere on the illustration to replay the current style, including the countdown and exit. Hovering is silent. Click the card or choose **Preview notification** to try a desktop banner with sound. Use **Replay** to repeat the animation without moving the pointer.
 
 ## Screenshots
 
@@ -36,7 +36,11 @@ These examples use the built-in message. The settings preview uses an illustrati
 
 Choose Soft ping, Bubble, Crystal, Low tap, Breeze or Muted under **Sound** in the tray or settings. Each banner and manual preview plays a short locally generated tone by default. Windows sounds are separate and may also play. Mute HaloNotify if you prefer the original app sounds.
 
-## Run a preview
+## Install or preview
+
+Open **HaloNotify-Setup-0.6.1.exe** to compare frosted Light and Dark with a built-in illustration. No settings change until you choose **Install HaloNotify 0.6.1**. The installer contains the compiled app and requires Windows 11 Developer Mode for package registration. It restarts HaloNotify, preserves the existing package identity and checks the installed version. Check the version next to the app name after launch.
+
+## Run a preview from source
 
 Install the .NET 10 SDK and Windows 11 SDK (tested with 10.0.26100.0). The build uses the Windows .NET Framework 4.8 runtime assemblies and Roslyn directly. No NuGet downloads.
 
@@ -51,14 +55,14 @@ Select **Preview notification**. Closing Settings hides the app in the system tr
 
 ## Connect live notifications (developer setup)
 
-1. Use a Windows 11 development machine with Developer Mode enabled for loose package registration. The .NET 10 SDK and Windows 11 SDK are required for installation.
+1. Use a Windows 11 development machine with Developer Mode enabled for loose package registration. The .NET 10 SDK and Windows 11 SDK are required for source builds.
 2. Double-click **Install.cmd** in the project folder. It calls Windows PowerShell 5.1 for setup. This builds, registers and launches the app for the current user. It does not change Developer Mode or execution policy.
 3. Select **Connect** and review the Windows consent prompt. Wait a few seconds and run `.\install.ps1 -TestNotification`. This submits a silent Windows toast with a timestamp and suppresses its native popup. Check Win+N for the timestamp and look for the matching HaloNotify banner at the top. A submission message alone does not confirm delivery. If access was denied, check Windows notification access privacy settings.
-4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.6.0.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
+4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.6.1.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
 
 ## Updates
 
-**Coming from 0.5 or earlier?** Exit HaloNotify from the tray and run **Install.cmd** from this source tree once. The older checker can only open a web page.
+**Coming from 0.5 or earlier?** Use the versioned setup executable once. Running Install.cmd from an old checkout rebuilds that old version. The older checker can only open a web page.
 
 The installed app checks [GitHub Releases](https://github.com/TfMarra5/HaloNotify/releases) on launch. Disable **Update automatically on launch** in System to opt out. **Check for updates** lets you review the version before installing manually. Builds launched from the source folder skip automatic updates.
 

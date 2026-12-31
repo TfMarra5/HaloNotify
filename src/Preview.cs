@@ -8,7 +8,7 @@ using Drawing = System.Drawing;
 
 partial class Halo
 {
-    const int StageWidth = 566, StageHeight = 394;
+    const int StageWidth = 598, StageHeight = 404;
     Action? replayStage;
     Border? previewFrame;
 
@@ -48,24 +48,28 @@ partial class Halo
 
     void BuildStage(StackPanel stage)
     {
-        var heading = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        heading.Children.Add(new TextBlock { Text = "PREVIEW", FontSize = 12, Foreground = Ink("#BDCEED") });
+        var heading = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var play = new Button { Content = "Replay", Width = 78, Height = 28, FontSize = 13 };
+        StyleAction(play);
+        DockPanel.SetDock(play, Dock.Right);
+        heading.Children.Add(play);
+        heading.Children.Add(new TextBlock { Text = "PREVIEW", VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = Ink("#BDCEED") });
         heading.Children.Add(new TextBlock
         {
-            Text = "Hover to replay",
+            Text = "Hover to replay", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,14,0),
             FontSize = 12,
             Foreground = Ink("#BDCEED"),
             HorizontalAlignment = HorizontalAlignment.Right
         });
         stage.Children.Add(heading);
-        var canvas = new Grid { Height = StageHeight, Width = StageWidth, ClipToBounds = true };
+        var canvas = new Grid { Background = Brushes.Transparent, Height = StageHeight, Width = StageWidth, ClipToBounds = true };
         var artwork = StageArt();
         previewFrame = new Border
         {
             Background = new ImageBrush(artwork),
             CornerRadius = new CornerRadius(26),
             Child = canvas,
-            BorderBrush = Ink("#839CC6"),
+            BorderBrush = Ink("#A6C6F2"),
             BorderThickness = new Thickness(2)
         };
         stage.Children.Add(previewFrame);
@@ -92,7 +96,10 @@ partial class Halo
                 card.SetGlass(PreviewGlass(artwork, new Int32Rect(left, 24, w, 108), Dark), Dark);
             }
             card.Cursor = System.Windows.Input.Cursors.Hand;
-            card.MouseLeftButtonUp += (_, __) => Preview();
+            card.MouseLeftButtonUp += (_, __) => {
+                if (silentTest) replayStage?.Invoke();
+                else Preview();
+            };
             canvas.Children.Clear();
             canvas.Children.Add(card);
             summary.Text = string.Join("   /   ", position.SelectedItem, motion.SelectedItem, duration.SelectedItem,
@@ -117,7 +124,12 @@ partial class Halo
 
         foreach (var option in Options())
             option.SelectionChanged += (_, __) => Render();
-        previewFrame.MouseEnter += (_, __) => Replay();
+        play.Click += (_, __) => Replay();
+        previewFrame.MouseEnter += (_, __) => {
+            previewFrame.BorderBrush = Blue();
+            Replay();
+        };
+        previewFrame.MouseLeave += (_, __) => previewFrame.BorderBrush = Ink("#A6C6F2");
         previewFrame.IsVisibleChanged += (_, __) => Render();
         replayStage = Replay;
         refreshStage = () => Render();

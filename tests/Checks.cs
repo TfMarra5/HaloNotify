@@ -49,6 +49,7 @@ partial class Halo
         for (int y = 24; y < 40; y++)
             for (int x = 20; x < 44; x++)
                 pixels[(y * 64 + x) * 4 + 3] = 255;
+        pixels[3] = 18; // Faint shadows at the edge must not shrink a padded app icon.
         var trimmed = TrimLogo(Icon());
         return trimmed?.PixelWidth == 24 && trimmed.PixelHeight == 16;
     }
@@ -66,7 +67,10 @@ partial class Halo
             {
                 theme.SelectedIndex = appearance;
                 motion.SelectedIndex = animation;
-                replayStage!();
+                var mouse = new System.Windows.Input.MouseEventArgs(
+                    System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount)
+                { RoutedEvent = UIElement.MouseEnterEvent };
+                frame.RaiseEvent(mouse);
                 var card = (BannerView)canvas.Children[0];
                 if (canvas.Children.Count != 1 || card.Width != 460 || card.HorizontalAlignment != HorizontalAlignment.Right ||
                     !card.Remaining.HasAnimatedProperties || Lifetime != 8 || glassAllowed || popup != null)

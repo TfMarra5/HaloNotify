@@ -14,7 +14,7 @@ partial class Halo
     readonly Button updates = new Button { Content = "Check for updates", Height = 32, Margin = new Thickness(0, 8, 0, 0) };
     readonly TextBlock updateInfo = new TextBlock { Foreground = Ink("#78D6FF"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
 
-    static Version ReadVersion(Stream input)
+    internal static Version ReadVersion(Stream input)
     {
         var config = new System.Xml.XmlReaderSettings
         {

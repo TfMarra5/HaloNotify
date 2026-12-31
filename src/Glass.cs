@@ -62,11 +62,21 @@ partial class Halo
         for (int i = 0; i < rgb.Length; i += 3)
         {
             double luma = (.21 * rgb[i] + .72 * rgb[i + 1] + .07 * rgb[i + 2]) / 255;
-            double mix = dark ? .61 - .35 * luma : .20 + .37 * luma;
+            double mix = dark ? .61 - .35 * luma : .18 + .38 * luma;
+            // Cool edge reflections give pale glass definition even over neutral apps.
+            double u = (i / 3 % w) / (double)(w - 1);
+            double v = (i / 3 / w) / (double)(h - 1);
+            double reflection = (1 - luma) * (.5 + .5 * Math.Cos(Math.PI * (u + .24 * v)));
             double sheen = Math.Exp(-5.0 * (i / (3 * w)) / h) * (dark ? 18 : 13);
             for (int c = 0; c < 3; c++)
             {
                 double value = mix * rgb[i + c] + (1 - mix) * tint[c] + sheen;
+                if (!dark) {
+                    if (c == 0) value += 9 - 18 * reflection;
+                    if (c == 1) value += 14 * reflection - 4;
+                    if (c == 2) value += 22;
+                    value += 5 * (1 - v);
+                }
                 rgb[i + c] = (byte)Math.Min(255, value);
             }
         }
