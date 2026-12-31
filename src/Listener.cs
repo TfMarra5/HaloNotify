@@ -1,20 +1,78 @@
 using System;
-using System.IO;
+using System.Threading;
 using System.Linq;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using System.Windows;
 using System.Runtime.InteropServices;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 
 partial class Halo
 {
+    readonly RetrySchedule retries = new RetrySchedule();
+    static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
+    CancellationTokenSource? listening;
+    bool connected;
+
+    void StartListening()
+    {
+        if (listening != null) return;
+        listening = new CancellationTokenSource();
+        listen.Content = "Disconnect";
+        listen.Foreground = Ink("#7DE6CE");
+        connection.Text = "Connecting...";
+        connection.Foreground = Ink("#A8D9FA");
+        timer.Interval = PollInterval;
+        timer.Start();
+    }
+
+    async Task Connect(bool manual)
+    {
+        if (!listen.IsEnabled || listening != null) return;
+        if (!HasPackageIdentity())
+        {
+            status.Text = "Open the installed HaloNotify from Start to connect.";
+            return;
+        }
+        if (manual)
+        {
+            listen.IsEnabled = false;
+            try
+            {
+                if (WindowsNotifications.Access() != UserNotificationListenerAccessStatus.Allowed)
+                {
+                    var access = await UserNotificationListener.Current.RequestAccessAsync();
+                    if (access != UserNotificationListenerAccessStatus.Allowed)
+                    {
+                        Stop("Allow notification access in Windows privacy settings.");
+                        return;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                status.Text = $"Windows could not check access ({WindowsAsync.Error(ex)}). Try Connect again.";
+                return;
+            }
+            finally { listen.IsEnabled = true; }
+        }
+        StartListening();
+        await Poll();
+    }
+
     void Stop(string message)
     {
-        session++;
+        var old = listening;
+        listening = null;
         timer.Stop();
+        old?.Cancel();
+        old?.Dispose();
+        busy = false;
+        connected = false;
+        retries.Reset();
+        timer.Interval = PollInterval;
         queue.Clear();
         Connection(false);
         popup?.Close();
@@ -34,77 +92,116 @@ partial class Halo
         return state == 1 || (quiet.IsChecked == true && (state == 2 || state == 3 || state == 4));
     }
 
-    async Task Poll()
+    Task Poll() => Poll(WindowsNotifications.Access, WindowsNotifications.Read);
+
+    async Task Poll(Func<UserNotificationListenerAccessStatus> access,
+        Func<CancellationToken, Task<IReadOnlyList<UserNotification>>> read)
     {
-        if (busy)
-            return;
+        var current = listening;
+        if (current == null || busy) return;
         busy = true;
-        int token = session;
+        var token = current.Token;
         try
         {
-            var listener = UserNotificationListener.Current;
-            if (listener.GetAccessStatus() != UserNotificationListenerAccessStatus.Allowed)
+            if (access() != UserNotificationListenerAccessStatus.Allowed)
             {
-                Stop("Access revoked.");
+                Stop("Notification access is off. Review Windows privacy settings and select Connect.");
                 return;
             }
-            var items = await listener.GetNotificationsAsync(NotificationKinds.Toast);
-            if (token != session)
-                return;
-            var previous = known;
-            known = new HashSet<uint>(items.Select(x => x.Id));
-            if (Suppress())
+            var items = await WindowsAsync.Within(read, TimeSpan.FromSeconds(8), token);
+            if (token.IsCancellationRequested) return;
+            await ProcessSnapshot(items, token);
+            if (token.IsCancellationRequested) return;
+            if (!connected)
             {
-                queue.Clear();
-                if (showingLive)
-                    popup?.Close();
-                return;
+                bool recovered = retries.IsRetrying;
+                retries.Reset();
+                timer.Interval = PollInterval;
+                connected = true;
+                Connection(true);
+                status.Text = recovered ? "Reconnected. Listening locally." : "Listening locally. Windows controls native banners.";
             }
-            if (previous == null)
-                return;
-            foreach (var item in items.Where(x => !previous.Contains(x.Id)).OrderBy(x => x.CreationTime))
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested)
+        {
+            ScheduleRetry(ex);
+        }
+        catch (Exception) when (token.IsCancellationRequested) { /* Session closed. */ }
+        finally
+        {
+            if (listening == current) busy = false;
+        }
+        if (!token.IsCancellationRequested && connected) Next();
+    }
+
+    void ScheduleRetry(Exception error)
+    {
+        connected = false;
+        var delay = retries.NextDelay();
+        timer.Interval = delay;
+        connection.Text = "Reconnecting...";
+        connection.Foreground = Ink("#FFD48A");
+        setTray?.Invoke(false);
+        var code = WindowsAsync.Error(error);
+        connection.ToolTip = $"Last read error at {DateTime.Now:HH:mm:ss} ({code})";
+        status.Text = $"Windows notification read failed ({code}). Retrying in {delay.TotalSeconds:0}s.";
+        // Hold queued content until a fresh access check succeeds.
+        if (showingLive) popup?.Close();
+    }
+
+    async Task ProcessSnapshot(IReadOnlyList<UserNotification> items, CancellationToken token)
+    {
+        var previous = known;
+        var snapshot = new Dictionary<uint, UserNotification>();
+        foreach (var item in items)
+        {
+            try { snapshot[item.Id] = item; }
+            catch (Exception) { /* An individual toast may disappear during enumeration. */ }
+        }
+        known = new HashSet<uint>(snapshot.Keys);
+        if (Suppress())
+        {
+            queue.Clear();
+            if (showingLive) popup?.Close();
+            return;
+        }
+        if (previous == null) return;
+
+        var fresh = new List<Notice>();
+        foreach (var pair in snapshot)
+        {
+            if (previous.Contains(pair.Key)) continue;
+            if (token.IsCancellationRequested) return;
+            try
             {
-                if (session != token)
-                    return;
+                var item = pair.Value;
+                var app = item.AppInfo;
+                string id = app.AppUserModelId;
+                if (muted.ContainsKey(id)) continue;
+                var notice = new Notice { App = id, Name = app.DisplayInfo.DisplayName, When = item.CreationTime };
+                if (!Private)
+                {
+                    var lines = WindowsNotifications.Text(item);
+                    notice.Title = lines.FirstOrDefault() ?? "New notification";
+                    notice.Body = string.Join(" ", lines.Skip(1));
+                }
                 try
                 {
-                    var app = item.AppInfo;
-                    string id = app.AppUserModelId;
-                    if (muted.ContainsKey(id))
-                        continue;
-                    var notice = new Notice { App = id, Name = app.DisplayInfo.DisplayName, When = item.CreationTime };
-                    if (!Private)
-                    {
-                        var binding = item.Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric);
-                        var lines = binding?.GetTextElements().Select(x => x.Text).ToArray() ?? Array.Empty<string>();
-                        notice.Title = lines.FirstOrDefault() ?? "New notification";
-                        notice.Body = string.Join(" ", lines.Skip(1));
-                    }
-                    try
-                    {
-                        using var stream = await app.DisplayInfo.GetLogo(new Windows.Foundation.Size(128, 128)).OpenReadAsync();
-                        using var input = stream.AsStreamForRead();
-                        var bitmap = new BitmapImage();
-                        bitmap.BeginInit();
-                        bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                        bitmap.StreamSource = input;
-                        bitmap.EndInit();
-                        notice.Icon = TrimLogo(bitmap);
-                    }
-                    catch (Exception) { /* Missing logos use the Halo ring. */ }
-                    if (token != session)
-                        return;
-                    if (Private)
-                        notice.Title = notice.Body = "";
-                    if (!muted.ContainsKey(id))
-                        queue.Enqueue(notice);
+                    var icon = await WindowsAsync.Within(ct => WindowsNotifications.ReadLogo(item, ct),
+                        TimeSpan.FromSeconds(2), token);
+                    notice.Icon = TrimLogo(icon);
                 }
-                catch (Exception) { status.Text = "A notification could not be displayed."; }
+                catch (Exception) { /* Missing logos use the Halo ring. */ }
+                if (token.IsCancellationRequested) return;
+                fresh.Add(notice);
             }
-            Next();
+            catch (Exception) { status.Text = "A notification could not be displayed."; }
         }
-        catch (Exception) { if (token == session) Stop("Could not read notifications. Check access and reconnect."); }
-        finally { busy = false; }
+        foreach (var notice in fresh.OrderBy(n => n.When))
+        {
+            if (Private) notice.Title = notice.Body = "";
+            if (!muted.ContainsKey(notice.App)) queue.Enqueue(notice);
+        }
     }
 
     sealed class Notice
@@ -118,7 +215,7 @@ partial class Halo
 
     void Next()
     {
-        if (popup != null || queue.Count == 0 || (!timer.IsEnabled && !silentTest))
+        if (popup != null || queue.Count == 0 || (!connected && !silentTest))
             return;
         if (Suppress())
         {
@@ -131,7 +228,14 @@ partial class Halo
             return;
         var item = queue.Dequeue();
         lastApp = new Notice { App = item.App, Name = item.Name };
-        ShowCard(item.Name, item.Title, item.Body, item.Icon, item);
+        try { ShowCard(item.Name, item.Title, item.Body, item.Icon, item); }
+        catch (Exception ex)
+        {
+            popup?.Close();
+            popup = null;
+            showingLive = false;
+            status.Text = $"Could not show a banner ({WindowsAsync.Error(ex)}).";
+        }
     }
 
     [ComImport, Guid("2E941141-7F97-4756-BA1D-9DECDE894A3D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

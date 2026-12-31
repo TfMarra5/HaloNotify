@@ -30,7 +30,6 @@ partial class Halo : Window
     Window? popup;
     Action ResumeListening = () => { };
     bool busy;
-    int session;
     static ComboBox Select(params string[] values) => new ComboBox { ItemsSource = values, SelectedIndex = 0, Height = 30, Width = 160, VerticalContentAlignment = VerticalAlignment.Center };
     static SolidColorBrush Ink(string hex) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
 
@@ -79,6 +78,7 @@ partial class Halo : Window
             tray.Text = active ? "HaloNotify - Connected" : "HaloNotify - Disconnected";
         };
         halo.setTray(false);
+        System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(halo.Dispatcher));
         var skin = new TraySkin();
         tray.ContextMenuStrip.Renderer = skin;
         tray.ContextMenuStrip.Font = new System.Drawing.Font("Segoe UI", 10);

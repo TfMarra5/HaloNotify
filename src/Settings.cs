@@ -6,7 +6,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using Windows.UI.Notifications.Management;
 using Forms = System.Windows.Forms;
 
 partial class Halo
@@ -49,7 +48,7 @@ partial class Halo
         var brand = new StackPanel { Orientation = Orientation.Horizontal };
         brand.Children.Add(Ring(36));
         brand.Children.Add(new TextBlock { Text = "HaloNotify", FontFamily = new FontFamily("Segoe UI Variable Display"), FontWeight = FontWeights.SemiBold, FontSize = 26, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        brand.Children.Add(new TextBlock { Text = "v" + AppVersion, Foreground = Ink("#9AC4EF"),
+        brand.Children.Add(new TextBlock { Text = "v" + AppVersion + "   /   Windows 11 x64", Foreground = Ink("#9AC4EF"),
             FontSize = 13, Margin = new Thickness(12, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(brand);
         // Keep the entire hover target visible even at high display scaling.
@@ -246,14 +245,7 @@ partial class Halo
         };
         ResumeListening = () =>
         {
-            if (remember.IsChecked != true || timer.IsEnabled)
-                return;
-            try
-            {
-                if (UserNotificationListener.Current.GetAccessStatus() == UserNotificationListenerAccessStatus.Allowed)
-                    listen.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            }
-            catch (Exception) { status.Text = "Launch from Start to connect."; }
+            if (remember.IsChecked == true) _ = Connect(manual: false);
         };
         if (!test)
             Loaded += (_, __) => ResumeListening();
@@ -273,36 +265,13 @@ partial class Halo
                 }
                 return;
             }
-            listen.IsEnabled = false;
-            try
-            {
-                var access = await UserNotificationListener.Current.RequestAccessAsync();
-                if (access == UserNotificationListenerAccessStatus.Allowed)
-                {
-                    known = null;
-                    timer.Start();
-                    Connection(true);
-                    listen.Content = "Disconnect";
-                    listen.Foreground = Ink("#7DE6CE");
-                    status.Text = "Listening locally. Windows controls native banners.";
-                    await Poll();
-                }
-                else
-                    status.Text = "Allow notification access in Windows privacy settings.";
-            }
-            catch (Exception) { Stop("Register the package and launch from Start to connect."); }
-            finally { listen.IsEnabled = true; }
+            await Connect(manual: true);
         };
-        timer.Tick += async (_, __) => await Poll();
-        boot.Click += async (_, __) => await StartupState(boot, true);
         if (!test)
-            Activated += async (_, __) =>
-            {
-                await StartupState(boot, false);
-                if (timer.IsEnabled && !busy)
-                    await Poll();
-            };
-
+        {
+            timer.Tick += async (_, __) => await Poll();
+            BindStartup(boot);
+        }
     }
 
     void BuildFooter(StackPanel panel, Button preview)

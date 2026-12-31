@@ -8,6 +8,8 @@ partial class Halo
 {
     static int SmokeTest(Halo halo)
     {
+        int reliability = ReliabilityChecks();
+        if (reliability != 0) return reliability;
         if (!CheckRelease())
             return 12;
         if (!CheckLogo())

@@ -17,23 +17,31 @@ Most files implement part of the same WPF window, `Halo`. The app uses shared co
 | Change notification layout or animation | BannerView.cs | The desktop and preview share this view. Try narrow and long messages. |
 | Change preview behavior | Preview.cs | Hover repeatedly, switch themes, try None and enable private mode. |
 | Change glass | Glass.cs, Banners.cs | Verify a colored background and a plain one. Keep desktop sampling limited to the opt-in card area. |
-| Change delivery | Listener.cs, Banners.cs | Check ordering, pause, muted apps and disconnect with messages queued. |
+| Change delivery | WindowsNotifications.cs, Listener.cs, Banners.cs | Check ordering, pause, muted apps and disconnect with messages queued. |
+| Change reconnection | RetrySchedule.cs, Listener.cs, WindowsAsync.cs | Test timeouts, permission loss and late results after disconnect. |
+| Change sign-in behavior | WindowsStartup.cs, AppxManifest.xml | Preserve the task ID. Check disabled, managed and unavailable states. |
 | Add a setting | Settings.cs, Preferences.cs, Halo.cs | Keep option order stable for legacy files. Check the tray menu and restore after restart. |
 | Style the app | Controls.cs, Shell.cs, Audio.cs | Check keyboard navigation, narrow layouts and muted sound. |
 | Change updates | Release.cs, Updates.cs | Test malformed metadata, older versions and a modified download. |
 
 The versioned installer in `dist/` is built from `setup/Setup.cs`. Its sample uses the same preview controls, with no notification or screen permission. Pass `--verify` to validate and extract the embedded package under `dist/verify` without registering it.
 
+## Future Linux support
+
+The current app targets Windows 11 x64. Keep reusable policies such as the delay sequence in `RetrySchedule.cs` independent of Windows types. The WPF interface and Windows integrations for notifications, tray controls, startup and installation are platform-specific.
+
+A future Linux port should first test delivery on a named desktop environment, including coexistence with its notification service. Decide how to display banners and handle permissions there before promising support for a distribution. There is no Linux build yet.
+
 ## Screenshots and checks
 
 Run `Start-Process .\bin\HaloNotify.exe -ArgumentList --screenshots -Wait` from the repository root to regenerate the settings and banner PNGs. The fixtures in `tests/Screenshots.cs` use a local illustration and a fixed clock. Review the images before committing.
 
-The exit codes in `tests/SmokeTest.cs` identify failing checks. Add offline fixtures to `tests/Checks.cs`. To test live delivery, follow the developer setup in the README. Keep personal messages out of screenshots and issue reports.
+The exit codes in `tests/SmokeTest.cs` identify failing checks. Add offline fixtures to `tests/Checks.cs`. Listener and startup checks live in `tests/ReliabilityChecks.cs`. To test live delivery, follow the developer setup in the README. Keep personal messages out of screenshots and issue reports.
 
 Format changes with `dotnet format whitespace src --folder` and `dotnet format whitespace tests --folder`.
 
 ## Maintaining the update channel
 
-Set the package version in `AppxManifest.xml` to X.Y.Z.0. The build embeds it in the executable. After testing, a matching tag such as `v0.6.1` triggers the Windows workflow. The publish job checks the version and attaches the tested HaloNotify.exe and matching standalone setup to a stable GitHub release. Protect release tags and restrict publishing access.
+Set the package version in `AppxManifest.xml` to X.Y.Z.0. The build embeds it in the executable. After testing, a matching tag such as `v0.7.0` triggers the Windows workflow. The publish job checks the version and attaches the tested HaloNotify.exe and matching standalone setup to a stable GitHub release. Protect release tags and restrict publishing access.
 
 The installed app keeps its existing manifest, capabilities and logos. Changes to package metadata, new dependencies or branding assets require a fresh installation. Test live registration, restart and preference retention on a Windows development machine before publishing. Until a signed installer is available, document the trust model in release notes.

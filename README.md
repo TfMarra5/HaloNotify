@@ -1,14 +1,23 @@
-# HaloNotify
+# HaloNotify for Windows
 
-Animated notification overlays for Windows 11 x64. Built with C# and WPF. MIT licensed, experimental v0.6.1.
+Customize how Windows notification banners look, where they appear and how long they stay on screen.
 
-Choose top center or top right on the primary display, a selected display or the display under the pointer. Combine Dark, Light or Auto (Windows app theme) with Compact, Wide or Automatic width, three durations and expand, fade or no motion. Hover to pause the timer and reveal the close hint. Right-click or select the close hint to dismiss. Left-click a live banner to ask Windows to activate its source app. Some apps cannot be activated this way. It does not navigate to a particular message. Right-click the tray ring to connect, disconnect, change any style option or preview a banner. Automatic width measures the text, expands up to 620 device-independent pixels and wraps long messages.
+| Platform | Availability |
+| --- | --- |
+| **Windows 11 x64** | Supported. The current installer requires Developer Mode. |
+| **Linux** | Planned. No build or release date yet. |
+
+Experimental v0.7.0 | C# and WPF | MIT license
 
 ![Expand animation with a demo message](docs/screenshots/expand.gif)
 
 ## Everyday controls
 
-- **Connection** shows the current listener state. A green tray dot indicates a connection. Right-click the tray icon and use **Muted apps** to mute the most recent sender or unmute a stored app.
+- **Position and monitor** place banners at the top center or top right of your primary display, a selected display or the display under the pointer.
+- **Style** combines Dark, Light or Auto (Windows app theme) with Compact, Wide or Automatic width. Automatic expands up to 620 device-independent pixels and wraps long messages. Choose a duration and Expand, Fade or None.
+- **Banner actions** let you hover to pause, then right-click or select the close hint to dismiss. Left-clicking asks Windows to open the source app. Some apps cannot be opened this way, and the click does not navigate to a particular message.
+- **Tray menu** lets you connect, disconnect, change styles and preview a banner. Right-click the ring to open it.
+- **Connection** shows the current listener state. A green tray dot appears after the first successful read. If Windows stops responding, HaloNotify retries after 1, 2, 4, 8 and 16 seconds, then every 30 seconds. Disconnect cancels retries. If Windows reports that access is off, review your privacy settings and select **Connect**. Right-click the tray icon and use **Muted apps** to mute the most recent sender or unmute a stored app.
 - **Private mode** hides message text on HaloNotify banners. It does not change Windows notifications or screen-sharing settings.
 - **Start at sign-in**, **Open in tray** and **Auto-connect** are independent. Enable all three after granting access for a quiet sign-in. Double-click the tray icon or launch again to reopen settings.
 - **Pause for full-screen apps and presentations** uses the Windows shell's busy, full-screen and presentation states. During a pause HaloNotify skips banners instead of replaying them later. Detection depends on the foreground app.
@@ -36,11 +45,11 @@ These examples use the built-in message. The settings preview uses an illustrati
 
 Choose Soft ping, Bubble, Crystal, Low tap, Breeze or Muted under **Sound** in the tray or settings. Each banner and manual preview plays a short locally generated tone by default. Windows sounds are separate and may also play. Mute HaloNotify if you prefer the original app sounds.
 
-## Install or preview
+## Install or preview on Windows 11 x64
 
-Open **HaloNotify-Setup-0.6.1.exe** to compare frosted Light and Dark with a built-in illustration. No settings change until you choose **Install HaloNotify 0.6.1**. The installer contains the compiled app and requires Windows 11 Developer Mode for package registration. It restarts HaloNotify, preserves the existing package identity and checks the installed version. Check the version next to the app name after launch.
+Open **HaloNotify-Setup-0.7.0.exe** to compare frosted Light and Dark with a built-in illustration. No settings change until you choose **Install HaloNotify 0.7.0**. The installer contains the compiled app and requires Windows 11 Developer Mode for package registration. It restarts HaloNotify, preserves the existing package identity and checks the installed version. Check the version next to the app name after launch.
 
-## Run a preview from source
+## Run a preview from source on Windows
 
 Install the .NET 10 SDK and Windows 11 SDK (tested with 10.0.26100.0). The build uses the Windows .NET Framework 4.8 runtime assemblies and Roslyn directly. No NuGet downloads.
 
@@ -58,7 +67,11 @@ Select **Preview notification**. Closing Settings hides the app in the system tr
 1. Use a Windows 11 development machine with Developer Mode enabled for loose package registration. The .NET 10 SDK and Windows 11 SDK are required for source builds.
 2. Double-click **Install.cmd** in the project folder. It calls Windows PowerShell 5.1 for setup. This builds, registers and launches the app for the current user. It does not change Developer Mode or execution policy.
 3. Select **Connect** and review the Windows consent prompt. Wait a few seconds and run `.\install.ps1 -TestNotification`. This submits a silent Windows toast with a timestamp and suppresses its native popup. Check Win+N for the timestamp and look for the matching HaloNotify banner at the top. A submission message alone does not confirm delivery. If access was denied, check Windows notification access privacy settings.
-4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.6.1.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
+4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.7.0.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
+
+## Troubleshooting startup
+
+**Retry startup check** means Windows did not return the sign-in setting. HaloNotify keeps the last confirmed value and retries while Settings is visible. Clicking the label checks again without changing the setting. If you see **Startup in Windows**, review HaloNotify under **Settings > Apps > Startup**. A managed setting follows Windows policy.
 
 ## Updates
 
@@ -78,7 +91,7 @@ Windows banners remain active. Use **Manage duplicate banners in Windows** to op
 
 ## Smoke test
 
-With HaloNotify closed, run `(Start-Process .\bin\HaloNotify.exe -ArgumentList --test -Wait -PassThru).ExitCode`. Zero means both preview configurations opened and a long message expanded in Automatic mode. The test also checks hover replay, logo cropping, release metadata, download integrity, synthetic blur, version comparison, sound generation, legacy and named preferences, three queued banners, private mode and muting. This does not exercise permissions, source app delivery or startup. There is no signed installer yet.
+With HaloNotify closed, run `(Start-Process .\bin\HaloNotify.exe -ArgumentList --test -Wait -PassThru).ExitCode`. Zero means both preview configurations opened and a long message expanded in Automatic mode. The test also checks hover replay, logo cropping, release metadata, download integrity, synthetic blur, version comparison, sound generation, legacy and named preferences, three queued banners, private mode and muting. Simulated failures cover reconnection, cancellation and startup labels. Real notification permissions, source app delivery and startup still need an installed Windows build. There is no signed installer yet.
 
 
 ## Contributing

@@ -71,6 +71,7 @@ partial class Halo
     }
     void Connection(bool active)
     {
+        connection.ToolTip = null;
         connection.Text = active ? "\u25CF  Connected" : "\u25CF  Disconnected";
         connection.Foreground = Ink(active ? "#7DE6CE" : "#B5BDD4");
         setTray?.Invoke(active);

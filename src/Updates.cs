@@ -36,6 +36,12 @@ partial class Halo
         return ReadVersion(file);
     }
 
+    static bool HasPackageIdentity()
+    {
+        try { return Package.Current.Id.Name == "TfMarra5.HaloNotify"; }
+        catch (Exception) { return false; } // Unregistered source builds have no package identity.
+    }
+
     static bool IsInstalled()
     {
         try

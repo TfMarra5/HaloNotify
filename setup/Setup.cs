@@ -61,9 +61,15 @@ static class Setup
         string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloNotify", "App");
         var manifest = Unpack(root);
         var options = new RegisterPackageOptions { DeveloperMode = true, ForceTargetAppShutdown = true };
-        var result = await manager.RegisterPackageByUriAsync(new Uri(manifest), options);
-        if (result.ExtendedErrorCode != null) throw result.ExtendedErrorCode;
-        foreach (var package in manager.FindPackagesForUser("", family))
+        var registration = manager.RegisterPackageByUriAsync(new Uri(manifest), options).AsTask();
+        // Windows can finish registration before delivering the completion callback.
+        // Confirm the installed version even when the callback never arrives.
+        if (await Task.WhenAny(registration, Task.Delay(TimeSpan.FromSeconds(30))) == registration)
+        {
+            var result = await registration;
+            if (result.ExtendedErrorCode != null) throw result.ExtendedErrorCode;
+        }
+        foreach (var package in new PackageManager().FindPackagesForUser("", family))
         {
             var id = package.Id.Version;
             if (new Version(id.Major, id.Minor, id.Build, id.Revision) == version)
@@ -72,6 +78,10 @@ static class Setup
                 return;
             }
         }
+        if (!registration.IsCompleted)
+            throw new TimeoutException("Windows has not confirmed installation. You can close setup and check the version from Start.");
+        var completed = await registration;
+        if (completed.ExtendedErrorCode != null) throw completed.ExtendedErrorCode;
         throw new InvalidOperationException("Windows did not register the new version.");
 
         void Open()
@@ -105,23 +115,30 @@ partial class Halo
         halo.sound.SelectedIndex = 1;
         halo.BuildStage(stack);
         halo.theme.SelectionChanged += (_,__) => halo.replayStage?.Invoke();
-        var message = new TextBlock { Text = "Installation restarts HaloNotify and keeps your settings. Requires Windows 11 Developer Mode.",
+        var message = new TextBlock { Text = "Windows 11 x64  /  Developer Mode required. Installation restarts HaloNotify and keeps your settings.",
             TextWrapping = TextWrapping.Wrap, Foreground = Ink("#BDCEED"), FontSize = 13, Margin = new Thickness(0,18,0,12) };
         stack.Children.Add(message);
         var install = new Button { Content = "Install HaloNotify " + AppVersion, Height = 42 };
         StyleAction(install, true);
         stack.Children.Add(install);
-        halo.Closing += (_, e) => e.Cancel = !install.IsEnabled;
+        bool registering = false;
+        halo.Closing += (_, e) => e.Cancel = registering;
         install.Click += async (_,__) => {
+            registering = true;
             install.IsEnabled = false;
             message.Text = "Registering HaloNotify with Windows...";
             try {
                 await Setup.Install();
-                install.IsEnabled = true;
+                registering = false;
                 halo.Close();
+            } catch (TimeoutException ex) {
+                message.Text = ex.Message;
+                install.Content = "Waiting for Windows";
             } catch (Exception ex) {
                 message.Text = "Setup failed. " + ex.Message;
                 install.IsEnabled = true;
+            } finally {
+                registering = false;
             }
         };
         return halo;

@@ -3,8 +3,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
-using System.Threading.Tasks;
-using Windows.ApplicationModel;
 
 partial class Halo
 {
@@ -52,35 +50,6 @@ partial class Halo
             Width = 198;
             Height = 32;
         }
-    }
-
-    async Task StartupState(CheckBox button, bool change)
-    {
-        if (!button.IsEnabled)
-            return;
-        button.IsEnabled = false;
-        try
-        {
-            var task = await StartupTask.GetAsync("HaloStartup");
-            if (change)
-            {
-                if (task.State == StartupTaskState.Enabled)
-                    task.Disable();
-                else if (task.State == StartupTaskState.Disabled)
-                    await task.RequestEnableAsync();
-                else
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true });
-            }
-            button.IsChecked = task.State == StartupTaskState.Enabled || task.State == StartupTaskState.EnabledByPolicy;
-            button.Content = task.State switch
-            {
-                StartupTaskState.Enabled => "Start at sign-in",
-                StartupTaskState.Disabled => "Start at sign-in",
-                _ => "Start at sign-in (managed)"
-            };
-        }
-        catch (Exception) { button.IsChecked = false; button.Content = "Startup unavailable"; }
-        finally { button.IsEnabled = true; }
     }
 
     string ReconnectPath => Path.Combine(Path.GetDirectoryName(settings), "reconnect");
