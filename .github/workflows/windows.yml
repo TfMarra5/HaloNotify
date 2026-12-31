@@ -2,6 +2,7 @@ name: Windows build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -28,3 +29,32 @@ jobs:
           $app = Start-Process ./bin/HaloNotify.exe -ArgumentList --test -PassThru
           if (!$app.WaitForExit(45000)) { throw 'Smoke test timed out' }
           if ($app.ExitCode -ne 0) { throw "Smoke test failed ($($app.ExitCode))" }
+
+      - name: Save tested release binary
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: HaloNotify
+          path: bin/HaloNotify.exe
+          if-no-files-found: error
+
+  publish:
+    needs: smoke
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: HaloNotify
+      - name: Publish stable binary
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = [Reflection.AssemblyName]::GetAssemblyName("$PWD/HaloNotify.exe").Version
+          if ($version.Revision -ne 0 -or $env:GITHUB_REF_NAME -cne "v$($version.ToString(3))") {
+            throw 'Tag must match the manifest version'
+          }
+          gh release create $env:GITHUB_REF_NAME ./HaloNotify.exe --repo $env:GITHUB_REPOSITORY --verify-tag --generate-notes

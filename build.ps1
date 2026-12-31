@@ -6,7 +6,7 @@ $meta = Get-ChildItem "$kits\UnionMetadata\10.*\Windows.winmd" | Sort-Object Ful
 if (!$meta) { throw 'Install Windows 11 SDK' }
 $sdk = (dotnet --list-sdks | Select-Object -Last 1) -split ' \['
 $csc = Join-Path ($sdk[1].TrimEnd(']')) "$($sdk[0])\Roslyn\bincore\csc.dll"
-$refs = 'mscorlib','System','System.Core','System.Xml','System.Net.Http','System.Xaml','System.Drawing','System.Windows.Forms','System.Runtime','System.Runtime.WindowsRuntime','System.Runtime.InteropServices.WindowsRuntime','System.ObjectModel','System.Collections','WPF\PresentationFramework','WPF\PresentationCore','WPF\WindowsBase' | ForEach-Object { "/r:$fx\$_.dll" }
+$refs = 'mscorlib','System','System.Core','System.Xml','System.Net.Http','System.Runtime.Serialization','System.Xaml','System.Drawing','System.Windows.Forms','System.Runtime','System.Runtime.WindowsRuntime','System.Runtime.InteropServices.WindowsRuntime','System.ObjectModel','System.Collections','WPF\PresentationFramework','WPF\PresentationCore','WPF\WindowsBase' | ForEach-Object { "/r:$fx\$_.dll" }
 New-Item -ItemType Directory -Force bin | Out-Null
 
 
@@ -18,8 +18,8 @@ foreach ($size in 44,50,150) {
     $g.SmoothingMode = 'AntiAlias'
     $g.Clear([Drawing.Color]::FromArgb(22,24,39))
     $brush = [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Rectangle]::new(0,0,$size,$size),[Drawing.Color]::FromArgb(112,225,255),[Drawing.Color]::FromArgb(66,99,255),[single]60)
-    $pen = [Drawing.Pen]::new($brush,($size*.10))
-    $g.DrawEllipse($pen,[single]($size*.2),[single]($size*.2),[single]($size*.6),[single]($size*.6))
+    $pen = [Drawing.Pen]::new($brush,($size*.12))
+    $g.DrawEllipse($pen,[single]($size*.12),[single]($size*.12),[single]($size*.76),[single]($size*.76))
     $bmp.Save("$PWD\bin\Logo$size.png",[Drawing.Imaging.ImageFormat]::Png)
     $pen.Dispose()
     $brush.Dispose()
@@ -36,5 +36,7 @@ try {
     $writer.Write([int]22)
     $writer.Write($png)
 } finally { $writer.Dispose() }
-dotnet $csc /nullable:enable /nologo /win32icon:obj\Halo.ico /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" Halo.cs Shell.cs Preferences.cs Listener.cs Banners.cs Updates.cs
+$version = ([xml](Get-Content -Raw AppxManifest.xml)).Package.Identity.Version
+'[assembly: System.Reflection.AssemblyVersion("' + $version + '")]' | Set-Content obj\Version.cs -Encoding ASCII
+dotnet $csc /nullable:enable /nologo /win32icon:obj\Halo.ico /nostdlib /target:winexe /platform:x64 /out:bin\HaloNotify.exe $refs "/r:$meta" obj\Version.cs src\*.cs tests\*.cs
 if ($LASTEXITCODE) { throw "Compilation failed" }

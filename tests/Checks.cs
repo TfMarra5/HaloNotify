@@ -1,0 +1,83 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+partial class Halo
+{
+    static bool CheckRelease()
+    {
+        if (typeof(Halo).Assembly.GetName().Version != InstalledVersion())
+            return false;
+        byte[] binary = File.ReadAllBytes(typeof(Halo).Assembly.Location);
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        string digest = BitConverter.ToString(sha.ComputeHash(binary)).Replace("-", "").ToLowerInvariant();
+        string json = @"{""tag_name"":""v0.10.0"",""draft"":false,""prerelease"":false,
+            ""assets"":[{""name"":""HaloNotify.exe"",""digest"":""sha256:HASH"",""size"":LENGTH}]}";
+        json = json.Replace("HASH", digest).Replace("LENGTH", binary.Length.ToString());
+        Release Parse(string text) => Release.Parse(new MemoryStream(Encoding.UTF8.GetBytes(text)));
+        var release = Parse(json);
+        if (release.Version != new Version(0, 10, 0, 0))
+            return false;
+        release.Verify(binary);
+        binary[100] ^= 1;
+        try
+        {
+            release.Verify(binary);
+            return false;
+        }
+        catch (InvalidDataException) { }
+        foreach (var invalid in new[] { json.Replace("false", "true"), json.Replace("v0.10.0", "../invalid") })
+            try
+            {
+                Parse(invalid);
+                return false;
+            }
+            catch (InvalidDataException) { }
+        return true;
+    }
+
+    static bool CheckLogo()
+    {
+        byte[] pixels = new byte[64 * 64 * 4];
+        BitmapSource Icon() => BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 256);
+        if (TrimLogo(Icon()) != null)
+            return false;
+        for (int y = 24; y < 40; y++)
+            for (int x = 20; x < 44; x++)
+                pixels[(y * 64 + x) * 4 + 3] = 255;
+        var trimmed = TrimLogo(Icon());
+        return trimmed?.PixelWidth == 24 && trimmed.PixelHeight == 16;
+    }
+
+    bool CheckPreview()
+    {
+        surface.SelectedIndex = 1;
+        position.SelectedIndex = 1;
+        duration.SelectedIndex = 2;
+        size.SelectedIndex = 1;
+        var frame = previewFrame!;
+        var canvas = (Grid)frame.Child;
+        foreach (int appearance in new[] { 0, 1 })
+            foreach (int animation in new[] { 0, 1, 2 })
+            {
+                theme.SelectedIndex = appearance;
+                motion.SelectedIndex = animation;
+                replayStage!();
+                var card = (BannerView)canvas.Children[0];
+                if (canvas.Children.Count != 1 || card.Width != 460 || card.HorizontalAlignment != HorizontalAlignment.Right ||
+                    !card.Remaining.HasAnimatedProperties || Lifetime != 8 || glassAllowed || popup != null)
+                    return false;
+                if (!SystemParameters.HighContrast && !(card.Background is ImageBrush))
+                    return false;
+                if (card.HasAnimatedProperties != (Motion != 2))
+                    return false;
+            }
+        foreach (var box in Options())
+            box.SelectedIndex = 0;
+        return true;
+    }
+}

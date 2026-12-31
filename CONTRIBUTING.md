@@ -1,0 +1,37 @@
+# Contributing to HaloNotify
+
+Use Windows 11 x64, the .NET 10 SDK and the Windows 11 SDK. Start with a preview build. No notification permission or registration is needed for the offline tests.
+
+```powershell
+.\build.ps1
+$app = Start-Process .\bin\HaloNotify.exe -ArgumentList --test -Wait -PassThru
+if ($app.ExitCode) { throw "Smoke test failed ($($app.ExitCode))" }
+```
+
+## Where to start
+
+Most files implement part of the same WPF window, `Halo`. The app uses shared controls as state. Read the indicated files in `src/` for the change you want to make.
+
+| Task | Files | What to check |
+| --- | --- | --- |
+| Change notification layout or animation | BannerView.cs | The desktop and preview share this view. Try narrow and long messages. |
+| Change preview behavior | Preview.cs | Hover repeatedly, switch themes, try None and enable private mode. |
+| Change glass | Glass.cs, Banners.cs | Verify a colored background and a plain one. Keep desktop sampling limited to the opt-in card area. |
+| Change delivery | Listener.cs, Banners.cs | Check ordering, pause, muted apps and disconnect with messages queued. |
+| Add a setting | Settings.cs, Preferences.cs, Halo.cs | Keep option order stable for legacy files. Check the tray menu and restore after restart. |
+| Style the app | Controls.cs, Shell.cs, Audio.cs | Check keyboard navigation, narrow layouts and muted sound. |
+| Change updates | Release.cs, Updates.cs | Test malformed metadata, older versions and a modified download. |
+
+## Screenshots and checks
+
+Run `Start-Process .\bin\HaloNotify.exe -ArgumentList --screenshots -Wait` from the repository root to regenerate the settings and banner PNGs. The fixtures in `tests/Screenshots.cs` use a local illustration and a fixed clock. Review the images before committing.
+
+The exit codes in `tests/SmokeTest.cs` identify failing checks. Add offline fixtures to `tests/Checks.cs`. To test live delivery, follow the developer setup in the README. Keep personal messages out of screenshots and issue reports.
+
+Format changes with `dotnet format whitespace src --folder` and `dotnet format whitespace tests --folder`.
+
+## Maintaining the update channel
+
+Set the package version in `AppxManifest.xml` to X.Y.Z.0. The build embeds it in the executable. After testing, a matching tag such as `v0.6.0` triggers the Windows workflow. The publish job checks the version and attaches the tested HaloNotify.exe to a stable GitHub release. Protect release tags and restrict publishing access.
+
+The installed app keeps its existing manifest, capabilities and logos. Changes to package metadata, new dependencies or branding assets require a fresh installation. Test live registration, restart and preference retention on a Windows development machine before publishing. Until a signed installer is available, document the trust model in release notes.
