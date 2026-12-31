@@ -158,9 +158,10 @@ partial class Halo
         Heading("CONNECTION");
         var link = new DockPanel();
         listen.Content = "Connect";
-        listen.Width = 144;
+        listen.Width = 116;
         DockPanel.SetDock(listen, Dock.Right);
         link.Children.Add(listen);
+        BindDeliveryCheck(link);
         Connection(false);
         link.Children.Add(connection);
         panel.Children.Add(link);

@@ -64,6 +64,7 @@ partial class Halo
 
     void Stop(string message)
     {
+        EndDeliveryCheck();
         var old = listening;
         listening = null;
         timer.Stop();
@@ -137,6 +138,7 @@ partial class Halo
     void ScheduleRetry(Exception error)
     {
         connected = false;
+        testDelivery.Visibility = Visibility.Collapsed;
         var delay = retries.NextDelay();
         timer.Interval = delay;
         connection.Text = "Reconnecting...";
@@ -179,11 +181,16 @@ partial class Halo
                 string id = app.AppUserModelId;
                 if (muted.ContainsKey(id)) continue;
                 var notice = new Notice { App = id, Name = app.DisplayInfo.DisplayName, When = item.CreationTime };
-                if (!Private)
+                if (!Private || (id == TestSender && pendingTitle != null))
                 {
                     var lines = WindowsNotifications.Text(item);
-                    notice.Title = lines.FirstOrDefault() ?? "New notification";
-                    notice.Body = string.Join(" ", lines.Skip(1));
+                    if (IsDeliveryCheck(id, lines.FirstOrDefault()))
+                        notice.TestTitle = pendingTitle;
+                    if (!Private)
+                    {
+                        notice.Title = lines.FirstOrDefault() ?? "New notification";
+                        notice.Body = string.Join(" ", lines.Skip(1));
+                    }
                 }
                 try
                 {
@@ -207,6 +214,7 @@ partial class Halo
     sealed class Notice
     {
         public string App = "", Name = "", Title = "", Body = "";
+        public string? TestTitle;
         public ImageSource? Icon;
         public DateTimeOffset When;
     }
@@ -222,12 +230,17 @@ partial class Halo
             queue.Clear();
             return;
         }
-        while (queue.Count > 0 && muted.ContainsKey(queue.Peek().App))
+        while (queue.Count > 0)
+        {
+            var next = queue.Peek();
+            bool expiredTest = next.TestTitle != null && !IsDeliveryCheck(next.App, next.TestTitle);
+            if (!expiredTest && !muted.ContainsKey(next.App)) break;
             queue.Dequeue();
+        }
         if (queue.Count == 0)
             return;
         var item = queue.Dequeue();
-        lastApp = new Notice { App = item.App, Name = item.Name };
+        if (item.TestTitle == null) lastApp = new Notice { App = item.App, Name = item.Name };
         try { ShowCard(item.Name, item.Title, item.Body, item.Icon, item); }
         catch (Exception ex)
         {

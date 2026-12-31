@@ -7,7 +7,7 @@ Customize how Windows notification banners look, where they appear and how long 
 | **Windows 11 x64** | Supported. The current installer requires Developer Mode. |
 | **Linux** | Planned. No build or release date yet. |
 
-Experimental v0.7.0 | C# and WPF | MIT license
+Experimental v0.8.0 | C# and WPF | MIT license | [Version history](CHANGELOG.md)
 
 ![Expand animation with a demo message](docs/screenshots/expand.gif)
 
@@ -47,7 +47,15 @@ Choose Soft ping, Bubble, Crystal, Low tap, Breeze or Muted under **Sound** in t
 
 ## Install or preview on Windows 11 x64
 
-Open **HaloNotify-Setup-0.7.0.exe** to compare frosted Light and Dark with a built-in illustration. No settings change until you choose **Install HaloNotify 0.7.0**. The installer contains the compiled app and requires Windows 11 Developer Mode for package registration. It restarts HaloNotify, preserves the existing package identity and checks the installed version. Check the version next to the app name after launch.
+Open **HaloNotify-Setup-0.8.0.exe** to compare frosted Light and Dark with a built-in illustration. No settings change until you choose **Install HaloNotify 0.8.0**. The installer contains the compiled app and requires Windows 11 Developer Mode for package registration. It restarts HaloNotify, preserves the existing package identity and checks the installed version. Check the version next to the app name after launch.
+
+## Check your first notification
+
+1. Open **HaloNotify** from Start. Choose **Connect** and review the Windows notification access prompt. Only grant access if you want HaloNotify to read your notifications.
+2. Wait for **Connected**. Move Settings to the display where you want the test to appear. Choose **Test delivery**.
+3. Look for a silent notification and a **Test passed** message. The test goes through Windows Notification Center and opens on the Settings display. Your normal monitor and sound choices stay the same.
+
+**Preview notification** works offline. **Test delivery** checks the live Windows connection. The test expires after 15 seconds. If it times out, check Windows notification permissions for HaloNotify and make sure banners are not paused or muted in HaloNotify. Other apps can have their own notification settings.
 
 ## Run a preview from source on Windows
 
@@ -66,8 +74,8 @@ Select **Preview notification**. Closing Settings hides the app in the system tr
 
 1. Use a Windows 11 development machine with Developer Mode enabled for loose package registration. The .NET 10 SDK and Windows 11 SDK are required for source builds.
 2. Double-click **Install.cmd** in the project folder. It calls Windows PowerShell 5.1 for setup. This builds, registers and launches the app for the current user. It does not change Developer Mode or execution policy.
-3. Select **Connect** and review the Windows consent prompt. Wait a few seconds and run `.\install.ps1 -TestNotification`. This submits a silent Windows toast with a timestamp and suppresses its native popup. Check Win+N for the timestamp and look for the matching HaloNotify banner at the top. A submission message alone does not confirm delivery. If access was denied, check Windows notification access privacy settings.
-4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.7.0.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
+3. Follow **Check your first notification** above. For an optional external test, run `.\install.ps1 -TestNotification`. This submits a silent Windows toast with a timestamp and suppresses its native popup. Check Win+N for the timestamp and look for the matching HaloNotify banner at the top. A submission message alone does not confirm delivery. If access was denied, check Windows notification access privacy settings.
+4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.8.0.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
 
 ## Troubleshooting startup
 

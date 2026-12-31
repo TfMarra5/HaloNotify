@@ -18,6 +18,7 @@ Most files implement part of the same WPF window, `Halo`. The app uses shared co
 | Change preview behavior | Preview.cs | Hover repeatedly, switch themes, try None and enable private mode. |
 | Change glass | Glass.cs, Banners.cs | Verify a colored background and a plain one. Keep desktop sampling limited to the opt-in card area. |
 | Change delivery | WindowsNotifications.cs, Listener.cs, Banners.cs | Check ordering, pause, muted apps and disconnect with messages queued. |
+| Test Windows delivery | DeliveryCheck.cs, Listener.cs, Banners.cs | Verify a matching test from the installed app, an unrelated sender, timeout and disconnect. Keep tests silent and avoid changing the preferred monitor. |
 | Change reconnection | RetrySchedule.cs, Listener.cs, WindowsAsync.cs | Test timeouts, permission loss and late results after disconnect. |
 | Change sign-in behavior | WindowsStartup.cs, AppxManifest.xml | Preserve the task ID. Check disabled, managed and unavailable states. |
 | Add a setting | Settings.cs, Preferences.cs, Halo.cs | Keep option order stable for legacy files. Check the tray menu and restore after restart. |
@@ -42,6 +43,6 @@ Format changes with `dotnet format whitespace src --folder` and `dotnet format w
 
 ## Maintaining the update channel
 
-Set the package version in `AppxManifest.xml` to X.Y.Z.0. The build embeds it in the executable. After testing, a matching tag such as `v0.7.0` triggers the Windows workflow. The publish job checks the version and attaches the tested HaloNotify.exe and matching standalone setup to a stable GitHub release. Protect release tags and restrict publishing access.
+Set the package version in `AppxManifest.xml` to X.Y.Z.0. The build embeds it in the executable. After testing, a matching tag such as `v0.8.0` triggers the Windows workflow. The publish job checks the version and attaches the tested HaloNotify.exe and matching standalone setup to a stable GitHub release. Protect release tags and restrict publishing access.
 
 The installed app keeps its existing manifest, capabilities and logos. Changes to package metadata, new dependencies or branding assets require a fresh installation. Test live registration, restart and preference retention on a Windows development machine before publishing. Until a signed installer is available, document the trust model in release notes.

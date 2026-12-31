@@ -33,9 +33,10 @@ partial class Halo
     readonly CheckBox quiet = new CheckBox { Content = "Pause for full-screen apps and presentations" };
     readonly ComboBox monitor = Select(new[] { "Primary", "Follow pointer" }.Concat(Forms.Screen.AllScreens.Select(s => s.DeviceName.TrimStart('\\', '.'))).ToArray());
 
-    Rect MonitorArea()
+    Rect MonitorArea(bool onSettingsMonitor = false)
     {
-        var target = monitor.SelectedIndex == 1 ? Forms.Screen.FromPoint(Forms.Cursor.Position)
+        var target = onSettingsMonitor ? Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle)
+            : monitor.SelectedIndex == 1 ? Forms.Screen.FromPoint(Forms.Cursor.Position)
             : Forms.Screen.AllScreens.FirstOrDefault(s => s.DeviceName.TrimStart('\\', '.') == monitor.SelectedItem.ToString());
         if (target == null || target.Primary)
             return SystemParameters.WorkArea;
@@ -71,6 +72,7 @@ partial class Halo
     }
     void Connection(bool active)
     {
+        testDelivery.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         connection.ToolTip = null;
         connection.Text = active ? "\u25CF  Connected" : "\u25CF  Disconnected";
         connection.Foreground = Ink(active ? "#7DE6CE" : "#B5BDD4");

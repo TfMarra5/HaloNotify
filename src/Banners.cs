@@ -16,7 +16,8 @@ partial class Halo
     {
         popup?.Close();
         showingLive = notice != null;
-        var area = MonitorArea();
+        bool deliveryTest = notice?.TestTitle != null;
+        var area = MonitorArea(deliveryTest);
         var card = new BannerView(this, area.Width - 32, source, title, body, icon, notice?.When ?? DateTimeOffset.Now);
         double width = card.Width;
         bool glass = surface.SelectedIndex == 1 && glassAllowed && !SystemParameters.HighContrast;
@@ -120,6 +121,9 @@ partial class Halo
             }
         };
         window.Show();
-        PlayTone();
+        if (deliveryTest)
+            EndDeliveryCheck("Test passed. HaloNotify received the Windows notification and opened its banner.");
+        else
+            PlayTone();
     }
 }

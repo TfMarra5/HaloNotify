@@ -71,9 +71,18 @@ partial class Halo
         await pending;
         if (!connected || busy || !known.Contains(99)) return 28;
 
+        if (testDelivery.Visibility != System.Windows.Visibility.Visible) return 40;
+        pendingTitle = "Delivery test abcd1234";
+        if (!IsDeliveryCheck(TestSender, pendingTitle) || IsDeliveryCheck("Other", pendingTitle) ||
+            IsDeliveryCheck(TestSender, "old")) return 37;
+        queue.Enqueue(new Notice { App = TestSender, TestTitle = "old" });
+        Next();
+        if (popup != null || queue.Count != 0) return 38;
         queue.Enqueue(new Notice());
         await Poll(() => UserNotificationListenerAccessStatus.Denied, ct => { reads++; return Empty(ct); });
         if (reads != 0 || connected || timer.IsEnabled || known != null || queue.Count != 0) return 29;
+
+        if (pendingTitle != null || testDelivery.Visibility != System.Windows.Visibility.Collapsed || IsDeliveryCheck(TestSender, null)) return 39;
 
         var stalled = new TaskCompletionSource<int>();
         CancellationToken token = default;
