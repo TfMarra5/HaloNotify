@@ -113,7 +113,7 @@ partial class Halo
         halo.surface.SelectedIndex = 1;
         halo.duration.SelectedIndex = 1;
         halo.sound.SelectedIndex = 1;
-        halo.BuildStage(stack);
+        halo.BuildStage(stack, previewOnly: true);
         halo.theme.SelectionChanged += (_,__) => halo.replayStage?.Invoke();
         var message = new TextBlock { Text = "Windows 11 x64 with Developer Mode required. This unsigned build restarts HaloNotify and keeps your settings. You can try the preview without installing.",
             TextWrapping = TextWrapping.Wrap, Foreground = Ink("#BDCEED"), FontSize = 13, Margin = new Thickness(0,18,0,12) };

@@ -124,7 +124,5 @@ partial class Halo
         window.Show();
         if (deliveryTest)
             EndDeliveryCheck("Test passed. HaloNotify received the Windows notification and opened its banner.");
-        else
-            PlayTone();
     }
 }

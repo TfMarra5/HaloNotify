@@ -43,11 +43,11 @@ Format changes with `dotnet format whitespace src --folder` and `dotnet format w
 
 ## Maintaining the update channel
 
-Use a new, increasing numeric `X.Y.Z.0` in `AppxManifest.xml` for every distributed build, including betas. Windows compares the numeric version. Changing only the suffix would reopen the same installed version. Set `release-channel.txt` to `beta.N` or `stable`. For example, this beta uses `0.9.0.0` and `beta.1`. Its successor must be at least `0.9.1.0`.
+Use a new, increasing numeric `X.Y.Z.0` in `AppxManifest.xml` for every distributed build, including betas. Windows compares the numeric version. Changing only the suffix would reopen the same installed version. Set `release-channel.txt` to `beta.N` or `stable`. For example, this beta uses `0.9.1.0` and `beta.2`. Its successor must be at least `0.9.2.0`.
 
 ```powershell
 .\build.ps1
-.\verify-release.ps1 -Tag v0.9.0-beta.1
+.\verify-release.ps1 -Tag v0.9.1-beta.2
 ```
 
 The optional tag argument checks the name locally without creating a tag. The script compares the five embedded files, runs the extracted app's tests and stages the verified files in `dist/packages/<version>/`. The branch build does not publish. Pushing a matching version tag triggers publication. Beta tags create a pre-release with the installer and checksums. Stable tags also include the standalone app executable for updates. Protect release tags and restrict publishing access.

@@ -46,7 +46,7 @@ partial class Halo
         return BlurTile(tile, dark);
     }
 
-    void BuildStage(StackPanel stage)
+    void BuildStage(StackPanel stage, bool previewOnly = false)
     {
         var heading = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         var play = new Button { Content = "Replay", Width = 78, Height = 28, FontSize = 13 };
@@ -97,7 +97,7 @@ partial class Halo
             }
             card.Cursor = System.Windows.Input.Cursors.Hand;
             card.MouseLeftButtonUp += (_, __) => {
-                if (silentTest) replayStage?.Invoke();
+                if (previewOnly) replayStage?.Invoke();
                 else Preview();
             };
             canvas.Children.Clear();

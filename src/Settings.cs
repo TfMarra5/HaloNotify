@@ -17,9 +17,22 @@ partial class Halo
         Attribute.GetCustomAttribute(typeof(Halo).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute)))
         .InformationalVersion;
 
-    Halo(bool test, bool setup = false)
+    readonly Button preview = new Button
+    {
+        Content = "Preview notification",
+        ToolTip = "Show a silent banner on the selected monitor."
+    };
+    readonly Button playSound = new Button
+    {
+        Content = "Play sound", Width = 116, Margin = new Thickness(10, 0, 0, 0),
+        ToolTip = "Listen to the selected notification sound."
+    };
+
+    Halo(bool test, bool setup = false, Action<int>? toneOutput = null)
     {
         silentTest = test;
+        outputTone = toneOutput;
+        if (!test && outputTone == null) outputTone = PlayWave;
         SourceInitialized += (_, __) => Caption();
         Activated += (_, __) => { Caption(); refreshStage?.Invoke(); };
         Title = "HaloNotify v" + AppVersion;
@@ -121,20 +134,24 @@ partial class Halo
         };
         if (!test)
         {
-        foreach (var box in boxes)
-            box.SelectionChanged += (_, __) =>
-            {
-                if (box == sound && IsActive && stage.IsVisible)
-                    PlayTone();
-                if (IsVisible && IsActive)
+            foreach (var box in boxes)
+                box.SelectionChanged += (_, __) =>
                 {
+                    if (!IsVisible || !IsActive) return;
                     previewDelay.Stop();
                     previewDelay.Start();
-                }
-            };
+                };
         }
-        var preview = new Button { Content = "Preview notification", Background = Ink("#78D6FF"), Height = 40, Margin = new Thickness(0, 12, 0, 4) };
+        var previewActions = new DockPanel { Height = 40, Margin = new Thickness(0, 12, 0, 4) };
+        StyleAction(preview, true);
+        StyleAction(playSound);
+        DockPanel.SetDock(playSound, Dock.Right);
+        previewActions.Children.Add(playSound);
+        previewActions.Children.Add(preview);
         preview.Click += (_, __) => Preview();
+        playSound.Click += (_, __) => PlayTone();
+        playSound.IsEnabled = HasTone;
+        sound.SelectionChanged += (_, __) => playSound.IsEnabled = HasTone;
         if (!test)
         {
             surface.SelectionChanged += (_, __) =>
@@ -155,7 +172,7 @@ partial class Halo
             };
 
         }
-        panel.Children.Add(preview);
+        panel.Children.Add(previewActions);
         void Heading(string label) => panel.Children.Add(new TextBlock { Text = label, FontSize = 11, Foreground = Ink("#AABAD8"), Margin = new Thickness(0, 8, 0, 6) });
         Heading("CONNECTION");
         var link = new DockPanel();
@@ -168,7 +185,7 @@ partial class Halo
         link.Children.Add(connection);
         panel.Children.Add(link);
         BuildConnection(panel, test, Heading);
-        BuildFooter(panel, preview);
+        BuildFooter(panel);
     }
 
     void BuildConnection(StackPanel panel, bool test, Action<string> Heading)
@@ -277,9 +294,8 @@ partial class Halo
         }
     }
 
-    void BuildFooter(StackPanel panel, Button preview)
+    void BuildFooter(StackPanel panel)
     {
-        StyleAction(preview, true);
         StyleAction(listen);
 
         status.Foreground = Ink("#B6BFD7");

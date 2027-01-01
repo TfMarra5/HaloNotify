@@ -14,6 +14,8 @@ partial class Halo
             return 12;
         if (!CheckLogo())
             return 13;
+        if (!CheckPreviewAudio())
+            return 41;
         if (!halo.CheckPreview())
             return 14;
         using var fixture = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<Identity xmlns='http://schemas.microsoft.com/appx/manifest/foundation/windows10' Name='TfMarra5.HaloNotify' Version='0.10.0.0'/>"));

@@ -58,6 +58,48 @@ partial class Halo
         return trimmed?.PixelWidth == 24 && trimmed.PixelHeight == 16;
     }
 
+    static bool CheckPreviewAudio()
+    {
+        var tones = new System.Collections.Generic.List<int>();
+        var app = new Halo(test: true, toneOutput: tones.Add);
+        try
+        {
+            app.sound.SelectedIndex = 4; // Low tap
+            app.preview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (app.popup == null || !app.playSound.IsEnabled) return false;
+            app.popup.Close();
+
+            var stage = (Grid)app.previewFrame!.Child;
+            var card = (BannerView)stage.Children[0];
+            card.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+                System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount,
+                System.Windows.Input.MouseButton.Left)
+            { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+            if (app.popup == null) return false;
+            app.popup.Close();
+
+            app.replayStage?.Invoke();
+            app.Preview(); // Tray preview
+            app.popup?.Close();
+            app.ShowCard("Test", "Delivery", "", null, new Notice { TestTitle = "Delivery" });
+            app.popup?.Close();
+            if (tones.Count != 0) return false;
+
+            app.playSound.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            app.queue.Enqueue(new Notice { Name = "Live" });
+            app.Next();
+            app.popup?.Close();
+            if (tones.Count != 2 || tones[0] != 4 || tones[1] != 4) return false;
+
+            app.sound.SelectedIndex = 1; // Muted
+            app.playSound.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            app.queue.Enqueue(new Notice { Name = "Muted" });
+            app.Next();
+            return !app.playSound.IsEnabled && tones.Count == 2;
+        }
+        finally { app.popup?.Close(); }
+    }
+
     bool CheckPreview()
     {
         surface.SelectedIndex = 1;

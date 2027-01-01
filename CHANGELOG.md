@@ -2,6 +2,12 @@
 
 This file tracks development builds for Windows 11 x64. Published downloads are listed separately in [GitHub Releases](https://github.com/TfMarra5/HaloNotify/releases).
 
+## 0.9.1-beta.2
+
+- Show silent previews from Settings, the preview card and the tray. Changing the sound selection is silent too.
+- Add **Play sound** to listen on demand. Live notifications still use the chosen tone.
+- Test preview and live audio separately without playing sound during automated tests.
+
 ## 0.9.0-beta.1
 
 - Identify test builds in Settings and setup. Show the Windows requirement and unsigned status before installation.

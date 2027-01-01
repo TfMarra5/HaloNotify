@@ -3,15 +3,21 @@ using System.IO;
 
 partial class Halo
 {
+    readonly Action<int>? outputTone;
+    bool HasTone => sound.SelectedIndex >= 0 && sound.SelectedIndex != 1;
+
     void PlayTone()
     {
-        if (silentTest || sound.SelectedIndex == 1)
-            return;
+        if (HasTone) outputTone?.Invoke(sound.SelectedIndex);
+    }
+
+    void PlayWave(int tone)
+    {
         try
         {
             ping.Stop();
             var old = ping.Stream;
-            ping.Stream = PingWave(sound.SelectedIndex);
+            ping.Stream = PingWave(tone);
             old?.Dispose();
             ping.Play();
         }

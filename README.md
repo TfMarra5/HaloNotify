@@ -7,7 +7,7 @@ Customize how Windows notification banners look, where they appear and how long 
 | **Windows 11 x64** | Supported. The current installer requires Developer Mode. |
 | **Linux** | Planned. No build or release date yet. |
 
-Beta v0.9.0-beta.1 | C# and WPF | MIT license | [Version history](CHANGELOG.md)
+Beta v0.9.1-beta.2 | C# and WPF | MIT license | [Version history](CHANGELOG.md)
 
 ![Expand animation with a demo message](docs/screenshots/expand.gif)
 
@@ -21,7 +21,7 @@ Beta v0.9.0-beta.1 | C# and WPF | MIT license | [Version history](CHANGELOG.md)
 - **Private mode** hides message text on HaloNotify banners. It does not change Windows notifications or screen-sharing settings.
 - **Start at sign-in**, **Open in tray** and **Auto-connect** are independent. Enable all three after granting access for a quiet sign-in. Double-click the tray icon or launch again to reopen settings.
 - **Pause for full-screen apps and presentations** uses the Windows shell's busy, full-screen and presentation states. During a pause HaloNotify skips banners instead of replaying them later. Detection depends on the foreground app.
-- **Preview** appears beside the controls on wide windows and above them on narrow windows. Hover anywhere on the illustration to replay the current style, including the countdown and exit. Hovering is silent. Click the card or choose **Preview notification** to try a desktop banner with sound. Use **Replay** to repeat the animation without moving the pointer.
+- **Preview** appears beside the controls on wide windows and above them on narrow windows. Hover anywhere on the illustration to replay the current style, including the countdown and exit. Click the card or choose **Preview notification** to show a silent desktop banner. Use **Play sound** to hear the selected tone separately. Use **Replay** to repeat the animation without moving the pointer.
 
 ## Screenshots
 
@@ -43,13 +43,13 @@ These examples use the built-in message. The settings preview uses an illustrati
 
 <img src="docs/screenshots/tray.png" width="208" alt="Dark HaloNotify tray menu with quick settings">
 
-Choose Soft ping, Bubble, Crystal, Low tap, Breeze or Muted under **Sound** in the tray or settings. Each banner and manual preview plays a short locally generated tone by default. Windows sounds are separate and may also play. Mute HaloNotify if you prefer the original app sounds.
+Choose Soft ping, Bubble, Crystal, Low tap, Breeze or Muted under **Sound** in the tray or settings. Live notifications play the selected tone unless you choose Muted. Changing the selection, replaying the animation and previewing from the tray are silent. Windows sounds are separate and may also play. Mute HaloNotify if you prefer the original app sounds.
 
 ## Install or preview on Windows 11 x64
 
 This is an unsigned test build. Installing it replaces the previous HaloNotify installation. Returning to an older version requires uninstalling the beta first. [Read the beta test guide](docs/BETA.md) for verification, known limitations and feedback instructions.
 
-Open **HaloNotify-Setup-0.9.0-beta.1.exe** to compare frosted Light and Dark with a built-in illustration. No settings change until you choose **Install HaloNotify 0.9.0-beta.1**. The installer contains the compiled app and requires Windows 11 Developer Mode for package registration. It restarts HaloNotify, preserves the existing package identity and checks the installed version. Check the version next to the app name after launch.
+Open **HaloNotify-Setup-0.9.1-beta.2.exe** to compare frosted Light and Dark with a built-in illustration. No settings change until you choose **Install HaloNotify 0.9.1-beta.2**. The installer contains the compiled app and requires Windows 11 Developer Mode for package registration. It restarts HaloNotify, preserves the existing package identity and checks the installed version. Check the version next to the app name after launch.
 
 ## Check your first notification
 
@@ -77,7 +77,7 @@ Select **Preview notification**. Closing Settings hides the app in the system tr
 1. Use a Windows 11 development machine with Developer Mode enabled for loose package registration. The .NET 10 SDK and Windows 11 SDK are required for source builds.
 2. Double-click **Install.cmd** in the project folder. It calls Windows PowerShell 5.1 for setup. This builds, registers and launches the app for the current user. It does not change Developer Mode or execution policy.
 3. Follow **Check your first notification** above. For an optional external test, run `.\install.ps1 -TestNotification`. This submits a silent Windows toast with a timestamp and suppresses its native popup. Check Win+N for the timestamp and look for the matching HaloNotify banner at the top. A submission message alone does not confirm delivery. If access was denied, check Windows notification access privacy settings.
-4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.9.0.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
+4. Open **HaloNotify** from Start whenever you want. Setup copies the app to `%LOCALAPPDATA%\HaloNotify\App\0.9.1.0`. Keep that folder in place. **Start at sign-in** controls launch. **Auto-connect** separately remembers your choice to listen if permission is still granted. Disconnect turns off reconnect. To remove the registration, exit and run `Get-AppxPackage -Name TfMarra5.HaloNotify | Remove-AppxPackage`.
 
 ## Troubleshooting startup
 
@@ -85,7 +85,7 @@ Select **Preview notification**. Closing Settings hides the app in the system tr
 
 ## Updates
 
-Beta builds are opt-in. Current installations check for newer stable versions only. Use the matching versioned installer to try a beta. The Windows package version for this build is `0.9.0.0`.
+Beta builds are opt-in. Current installations check for newer stable versions only. Use the matching versioned installer to try a beta. The Windows package version for this build is `0.9.1.0`.
 
 **Coming from 0.5 or earlier?** Use the versioned setup executable once. Running Install.cmd from an old checkout rebuilds that old version. The older checker can only open a web page.
 

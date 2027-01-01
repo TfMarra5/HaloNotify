@@ -241,7 +241,12 @@ partial class Halo
             return;
         var item = queue.Dequeue();
         if (item.TestTitle == null) lastApp = new Notice { App = item.App, Name = item.Name };
-        try { ShowCard(item.Name, item.Title, item.Body, item.Icon, item); }
+        try
+        {
+            ShowCard(item.Name, item.Title, item.Body, item.Icon, item);
+            // Only a delivered notification should play a tone automatically.
+            if (item.TestTitle == null) PlayTone();
+        }
         catch (Exception ex)
         {
             popup?.Close();
